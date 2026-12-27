@@ -1,0 +1,2 @@
+找不到 Python 3.10 以上的版本，請先到 https://www.python.org/downloads/ 下載安裝
+安裝時勾選「Add python.exe to PATH」，裝好後再執行一次

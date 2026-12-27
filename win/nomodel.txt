@@ -1,0 +1,1 @@
+找不到模型檔 models\photo-sql-v5-q8_0.gguf，請重新複製一次

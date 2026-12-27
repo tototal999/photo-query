@@ -1,0 +1,23 @@
+# 個人資料
+*.db
+*.db-*
+event_names.json
+event_names.json.tmp
+
+# 執行環境與下載的檔案
+.venv*/
+__pycache__/
+models/
+llama.cpp/
+results/
+
+# 可以重新產生的訓練檔案
+train.jsonl
+valid.jsonl
+adapters/
+outputs/
+merged/
+
+*.log
+*.before-*
+.DS_Store

@@ -1,0 +1,180 @@
+# photo-query 照片查詢
+
+[English](README.en.md)
+
+手機裡有一萬多張照片，要找某一次出遊的照片很花時間。這個專案讓你在自己的電腦上直接用中文問，例如「去年在墾丁拍了幾張照片」。
+
+![台灣地圖：依縣市和景點看照片](docs/map.png)
+
+照片的時間和地點存進本機的 SQLite，本機小模型只負責把中文問題轉成 SQL，查詢由資料庫執行，結果顯示在瀏覽器。照片、資料庫和問題都不會傳到外部服務。
+
+**6 GB 顯示卡的筆電就能訓練這個模型。** 它在一台 RTX 4050 6 GB 的 Windows 筆電上訓練，再到 Mac M4（16 GB）上執行和測試。作者也在同樣是 16 GB 的 Mac M4 上訓練過其他專案的模型。第一版只用 300 題，練不到 10 分鐘，100 題考卷從 9 分變成 95 分。目前用的是第五版，成績見「[模型](#模型)」。
+
+## 目前狀態
+
+- 早期版本，介面與說明為繁體中文，地名只涵蓋台灣。
+- **模型檔尚未公開。** 沒有模型時，「提問」不能用，啟動檔也會停在「找不到模型檔」。匯入照片、台灣地圖和事件相簿不需要模型，可依「沒有模型時」一節啟動。
+- 還沒有自動化測試，程式改動要手動驗證。
+
+## 功能
+
+- 匯入資料夾裡的 HEIC、JPEG、PNG、GIF、WebP 照片，以及 MOV、MP4 影片，讀取拍攝時間和座標。
+- 用座標比對縣市、鄉鎮市區和景點。
+- 用中文提問，例如「在日月潭拍了幾張照片」「哪個縣市拍最多」。
+- 台灣地圖：標出照片所在的縣市和景點，右邊列出各縣市的張數。點縣市可以放大，點景點可以看那裡的照片，不需要模型。
+- 事件相簿：依拍攝時間和地點把照片分成事件，一個事件至少 5 張照片、一張封面，名稱可以改。
+- 搜尋事件：輸入事件名稱裡的字，例如把某個事件改名為「小明慶生」後搜「慶生」。輸入「2025回顧」會列出那一年的所有事件。這兩種都不需要模型。
+
+![事件相簿：一個事件一張封面](docs/events.png)
+
+兩張畫面都用程式畫的圖片和虛構的時間、地點拍攝，狀態列的模型名稱是示意。
+
+## 安裝
+
+需要 Python 3.12 以上。
+
+### Mac（Apple 晶片）
+
+```bash
+brew install llama.cpp python
+git clone https://github.com/tototal999/photo-query.git
+cd photo-query
+bash start_ui.command
+```
+
+### Windows（x64）
+
+1. 安裝 [Python](https://www.python.org/downloads/)，勾選「Add python.exe to PATH」。
+2. 下載本專案。
+3. 從 [llama.cpp Releases](https://github.com/ggml-org/llama.cpp/releases) 下載 Windows x64 版，解壓縮到專案的 `llama.cpp` 資料夾，讓 `llama.cpp\llama-server.exe` 存在。
+4. 雙擊 `start_ui.bat`。
+
+第一次啟動會下載 Python 套件，需要網路。模型檔的位置是 `models/photo-sql-v5-q8_0.gguf`。
+
+### 沒有模型時
+
+Mac：
+
+```bash
+python3 -m venv .venv-mac
+.venv-mac/bin/pip install -r requirements.txt
+.venv-mac/bin/python app.py --open
+```
+
+Windows：
+
+```bat
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+.venv\Scripts\python app.py --open
+```
+
+瀏覽器會打開 `http://127.0.0.1:8765`。按右上角「選擇照片資料夾」就能匯入。
+
+## 運作方式
+
+1. `photos_to_sqlite.py` 讀照片的時間和座標，比對行政區與景點，寫入 `photos.db`。
+2. `app.py` 把問題和 `system_prompt.txt` 送給本機的 llama.cpp（埠 8000）。
+3. 模型回傳一句 `SELECT`。`app.py` 以唯讀方式執行，只准讀 `photos` 表，約 5 秒中斷，最多 500 筆。
+4. 網頁（埠 8765）顯示結果。兩個服務都只開在 `127.0.0.1`。
+
+| 檔案 | 用途 |
+| --- | --- |
+| `app.py`、`web/` | 網頁服務與介面 |
+| `photos_to_sqlite.py` | 匯入照片 |
+| `events.py` | 把照片分成事件、保存事件名稱 |
+| `fake_db.py`、`gen_data.py` | 產生假資料庫和訓練題 |
+| `train.py`、`merge.py`、`serve.py`、`learn.py` | 訓練、合併、在 WSL 試用模型、查看訓練資料 |
+| `eval.py`、`check_test.py`、`test.jsonl` 到 `test5.jsonl` | 評分程式、考卷檢查和五份考卷 |
+| `attractions.csv`、`town_boundary/`、`web/taiwan.json` | 地名與地圖資料 |
+| `docs/` | README 的畫面截圖 |
+| `landmarks.csv` | 自訂景點與半徑，附 10 個知名景點 |
+
+### 自訂景點
+
+`landmarks.csv` 每行一個景點，照片落在半徑內就會標上名稱。半徑單位是公里，改完要重新匯入。內附的 10 個座標是概略位置：
+
+```csv
+name,latitude,longitude,radius_km
+台北101,25.0339,121.5645,0.3
+```
+
+## 隱私
+
+匯入後會產生下列檔案，內含照片的位置、路徑或你取的事件名稱。它們已列在 `.gitignore`，把資料夾分享給別人前也要先移除：
+
+- `photos.db`、`photos.prev.db`
+- `event_names.json`
+
+## 已知限制
+
+- 國外照片沒有地名。
+- 沒有拍攝時間的照片不會出現在事件相簿。
+- 影片的拍攝時間只從 `YYYYMMDD_HHMMSS` 開頭的檔名取得。
+- 影片沒有分段傳送，大檔案可能很慢，Safari 可能無法播放（未實測）。
+- 照片搬到別的資料夾後，改過的事件名稱會對不回來。
+- 看不到照片內容，「有貓的照片」這類問題會回答不支援。
+
+## 模型
+
+以 [Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B)（Apache-2.0）做 LoRA 微調，格式是 GGUF Q8_0，約 2.1 GB。訓練題 825 題、驗證題 105 題，都由 `gen_data.py` 產生，不含真實照片資料。
+
+### 成績
+
+模型的 SQL 和標準 SQL 都在 `fake_db.py` 產生的假資料庫執行，結果相同才算對。
+
+| 考卷 | v5（量化後） |
+| --- | --- |
+| `test.jsonl` 一般 | 100/100 |
+| `test2.jsonl` | 57/60 |
+| `test3.jsonl` 景點 | 59/60 |
+| `test4.jsonl` 日期 | 59/60 |
+| `test5.jsonl` 總數與節日 | 55/60 |
+
+合計 330/340。同一份 `test.jsonl`，沒有訓練過的 Qwen3.5-2B 是 9/100，第一版（v1）是 95/100。
+
+看這些數字時要注意兩點：
+
+- 同幾份考卷在各版本之間重複使用，v4 考過 `test5.jsonl` 之後才訓練 v5，所以分數可能偏高。
+- `test3.jsonl` 有 17 題的座標在評分後改成約略值，標準答案沒有變。
+
+考卷裡的人物、生日和情境都是測試用的虛構內容。
+
+### 重新評分
+
+先啟動模型服務（埠 8000），再執行：
+
+```bash
+python eval.py v5 --test test.jsonl
+```
+
+結果存到 `results/v5.json`。
+
+### 重做訓練
+
+需要 NVIDIA 顯示卡和 [Unsloth](https://github.com/unslothai/unsloth)。v5 用的是 RTX 4050 6 GB，訓練約 25 分鐘。這裡的訓練程式只在這張顯示卡上跑過，沒有在 Mac 上試過。
+
+```bash
+python fake_db.py
+python gen_data.py
+python train.py v5
+python merge.py v5
+```
+
+最後用 llama.cpp 的 `convert_hf_to_gguf.py` 把 `merged/v5` 轉成 GGUF：
+
+```bash
+python convert_hf_to_gguf.py merged/v5 --outtype q8_0 --outfile models/photo-sql-v5-q8_0.gguf
+```
+
+## 參與
+
+回報問題或送出修改前請看 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+## 授權
+
+程式碼採 [MIT License](LICENSE)。內附資料依[政府資料開放授權條款第 1 版](https://data.gov.tw/license)釋出，不適用 MIT：
+
+- `attractions.csv`：交通部觀光署，[景點 - 觀光資訊資料庫](https://data.gov.tw/dataset/7777)，只保留名稱與座標，取得日期未記錄。
+- `town_boundary/town.zip`：內政部國土測繪中心，2025 年，[鄉鎮市區界線（TWD97 經緯度）](https://data.gov.tw/dataset/7441)，版本 1140318，只保留 shp、shx、dbf。
+- `web/taiwan.json`：由內政部國土測繪中心的行政區界線資料轉製。

@@ -1,0 +1,28 @@
+把問題轉成一句 SQLite 查詢，只輸出 SQL。
+
+資料表：
+CREATE TABLE photos (
+  uuid TEXT PRIMARY KEY,
+  filename TEXT,
+  taken_at TEXT, -- 拍攝當地時間，YYYY-MM-DD HH:MM:SS
+  country TEXT,
+  region TEXT, -- 縣市
+  city TEXT, -- 鄉鎮市區
+  place_name TEXT, -- 景點，可能有多個
+  latitude REAL,
+  longitude REAL,
+  is_video INTEGER -- 0 照片，1 影片
+);
+
+規則：
+1. 只輸出一句 SELECT，以分號結尾，不加說明、不加 markdown。
+2. 只用 SQLite 語法，不用 DATE_SUB、DATEADD、YEAR()。
+3. 相對時間用 strftime 或 date 搭配 'now', 'localtime' 計算，不寫死年份。最近 N 天寫成 date(taken_at) > date('now', 'localtime', '-N day')。
+4. 國家查 country LIKE '%關鍵字%'。縣市、城市、行政區、景點用 (region LIKE '%關鍵字%' OR city LIKE '%關鍵字%' OR place_name LIKE '%關鍵字%')。分組時縣市或城市用 region，鄉鎮或區用 city。「臺」一律寫成「台」。
+5. 照片指 is_video = 0，影片指 is_video = 1。
+6. 沒有地點指 latitude IS NULL。
+7. 計數只輸出 COUNT(*)。
+8. 列表輸出 filename, taken_at，沒指定排序時用 ORDER BY taken_at。最早或最新的一張加 LIMIT 1。
+9. 分組統計輸出分組欄位和 COUNT(*) AS n，依分組欄位排序。依地點分組時排除 NULL。
+10. 問哪個最多時，輸出分組欄位和 COUNT(*) AS n，排除分組欄位為 NULL，用 ORDER BY n DESC LIMIT 1。
+11. 資料表沒有所需欄位的問題，例如畫面內容、人物、拍攝參數，輸出 SELECT 'UNSUPPORTED';

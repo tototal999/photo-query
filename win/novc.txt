@@ -1,0 +1,1 @@
+這台電腦缺少 Microsoft Visual C++ Redistributable（x64），請先到微軟網站下載安裝

@@ -1,0 +1,60 @@
+{"id": "c001", "category": "總數", "ordered": false, "question": "我的照片一共幾張", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0;"}
+{"id": "c002", "category": "總數", "ordered": false, "question": "現在有多少照片", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0;"}
+{"id": "c003", "category": "總數", "ordered": false, "question": "手機裡的照片有幾張", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0;"}
+{"id": "c004", "category": "總數", "ordered": false, "question": "目前累積多少張照片了", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0;"}
+{"id": "c005", "category": "總數", "ordered": false, "question": "這台電腦存了幾張照片", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0;"}
+{"id": "c006", "category": "總數", "ordered": false, "question": "我到底拍過多少照片呀", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0;"}
+{"id": "c007", "category": "總數", "ordered": false, "question": "照片加總是幾張", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0;"}
+{"id": "c008", "category": "總數", "ordered": false, "question": "所有照片算起來有多少", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0;"}
+{"id": "c009", "category": "總數", "ordered": false, "question": "這裡面收了幾張照片", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0;"}
+{"id": "c010", "category": "總數", "ordered": false, "question": "從以前到現在拍了多少張照片", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0;"}
+{"id": "c011", "category": "總數", "ordered": false, "question": "相片總共有幾張", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0;"}
+{"id": "c012", "category": "總數", "ordered": false, "question": "我想知道照片的總張數", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0;"}
+{"id": "c013", "category": "總數", "ordered": false, "question": "我的影片一共有幾支", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 1;"}
+{"id": "c014", "category": "總數", "ordered": false, "question": "現在累積了多少影片", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 1;"}
+{"id": "c015", "category": "總數", "ordered": false, "question": "手機裡存了幾支影片", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 1;"}
+{"id": "c016", "category": "總數", "ordered": false, "question": "所有影片合計多少部", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 1;"}
+{"id": "c017", "category": "總數", "ordered": false, "question": "錄過的影片總共多少支", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 1;"}
+{"id": "c018", "category": "總數", "ordered": false, "question": "照片和影片全部合計多少個", "sql": "SELECT COUNT(*) FROM photos;"}
+{"id": "c019", "category": "總數", "ordered": false, "question": "整個資料庫一共幾筆", "sql": "SELECT COUNT(*) FROM photos;"}
+{"id": "c020", "category": "總數", "ordered": false, "question": "不管照片還是影片，總共有多少", "sql": "SELECT COUNT(*) FROM photos;"}
+{"id": "c021", "category": "節日", "ordered": false, "question": "過去每年平安夜的照片共有多少張", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND strftime('%m-%d', taken_at) = '12-24';"}
+{"id": "c022", "category": "節日", "ordered": false, "question": "歷年父親節我拍了多少張照片", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND strftime('%m-%d', taken_at) = '08-08';"}
+{"id": "c023", "category": "節日", "ordered": false, "question": "聖誕節當天拍的照片，歷年合計幾張", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND strftime('%m-%d', taken_at) = '12-25';"}
+{"id": "c024", "category": "節日", "ordered": false, "question": "歷年元旦那天的影片有幾支", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 1 AND strftime('%m-%d', taken_at) = '01-01';"}
+{"id": "c025", "category": "節日", "ordered": false, "question": "每逢國慶日都拍了多少照片", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND strftime('%m-%d', taken_at) = '10-10';"}
+{"id": "c026", "category": "節日", "ordered": false, "question": "跨年夜那天，歷年共拍幾張照片", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND strftime('%m-%d', taken_at) = '12-31';"}
+{"id": "c027", "category": "節日", "ordered": false, "question": "每年情人節的照片列給我看", "sql": "SELECT filename, taken_at FROM photos WHERE is_video = 0 AND strftime('%m-%d', taken_at) = '02-14' ORDER BY taken_at;"}
+{"id": "c028", "category": "節日", "ordered": false, "question": "每年兒童節總共拍幾張照片", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND strftime('%m-%d', taken_at) = '04-04';"}
+{"id": "c029", "category": "節日", "ordered": false, "question": "去年聖誕節拍了多少張照片", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND date(taken_at) = strftime('%Y', 'now', 'localtime', 'start of year', '-1 year') || '-12-25';"}
+{"id": "c030", "category": "節日", "ordered": false, "question": "2019年跨年夜的照片有幾張", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND date(taken_at) = '2019-12-31';"}
+{"id": "c031", "category": "年份加週末", "ordered": false, "question": "前年六日拍的照片總共幾張", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND strftime('%Y', taken_at) = strftime('%Y', 'now', 'localtime', 'start of year', '-2 year') AND strftime('%w', taken_at) IN ('0', '6');"}
+{"id": "c032", "category": "年份加週末", "ordered": false, "question": "今年六日錄了多少影片", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 1 AND strftime('%Y', taken_at) = strftime('%Y', 'now', 'localtime') AND strftime('%w', taken_at) IN ('0', '6');"}
+{"id": "c033", "category": "年份加週末", "ordered": false, "question": "2020年六日拍照的張數", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND strftime('%Y', taken_at) = '2020' AND strftime('%w', taken_at) IN ('0', '6');"}
+{"id": "c034", "category": "年份加週末", "ordered": false, "question": "去年每逢六日拍了多少照片", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND strftime('%Y', taken_at) = strftime('%Y', 'now', 'localtime', 'start of year', '-1 year') AND strftime('%w', taken_at) IN ('0', '6');"}
+{"id": "c035", "category": "對照", "ordered": false, "question": "去十分玩的時候拍了幾張照片", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND (region LIKE '%十分%' OR city LIKE '%十分%' OR place_name LIKE '%十分%');", "place": ["台灣", "新北市", "平溪區", 25.041, 121.7755, "十分"]}
+{"id": "c036", "category": "對照", "ordered": false, "question": "前年十分的照片有多少張", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND (region LIKE '%十分%' OR city LIKE '%十分%' OR place_name LIKE '%十分%') AND strftime('%Y', taken_at) = strftime('%Y', 'now', 'localtime', 'start of year', '-2 year');", "place": ["台灣", "新北市", "平溪區", 25.041, 121.7755, "十分"]}
+{"id": "c037", "category": "對照", "ordered": false, "question": "今天到現在拍幾張照片了", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND date(taken_at) = date('now', 'localtime');"}
+{"id": "c038", "category": "對照", "ordered": false, "question": "現在這個月的照片累積幾張", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND strftime('%Y-%m', taken_at) = strftime('%Y-%m', 'now', 'localtime');"}
+{"id": "c039", "category": "對照", "ordered": false, "question": "沒有定位的照片一共多少張", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND latitude IS NULL;"}
+{"id": "c040", "category": "對照", "ordered": false, "question": "我的照片裡，在台東拍的一共幾張", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND (region LIKE '%台東%' OR city LIKE '%台東%' OR place_name LIKE '%台東%');"}
+{"id": "c041", "category": "對照", "ordered": false, "question": "我2018年的照片一共幾張", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND strftime('%Y', taken_at) = '2018';"}
+{"id": "c042", "category": "對照", "ordered": false, "question": "日本的照片全部有多少張", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND country LIKE '%日本%';"}
+{"id": "c043", "category": "每月每年", "ordered": false, "question": "在台南每一年各拍多少張照片", "sql": "SELECT strftime('%Y', taken_at) AS y, COUNT(*) AS n FROM photos WHERE is_video = 0 AND (region LIKE '%台南%' OR city LIKE '%台南%' OR place_name LIKE '%台南%') GROUP BY y ORDER BY y;"}
+{"id": "c044", "category": "每月每年", "ordered": false, "question": "今年每個月拍的影片數量", "sql": "SELECT strftime('%Y-%m', taken_at) AS ym, COUNT(*) AS n FROM photos WHERE is_video = 1 AND strftime('%Y', taken_at) = strftime('%Y', 'now', 'localtime') GROUP BY ym ORDER BY ym;"}
+{"id": "c045", "category": "每月每年", "ordered": false, "question": "前年一月到十二月，每月各拍了幾張照片", "sql": "SELECT strftime('%Y-%m', taken_at) AS ym, COUNT(*) AS n FROM photos WHERE is_video = 0 AND strftime('%Y', taken_at) = strftime('%Y', 'now', 'localtime', 'start of year', '-2 year') GROUP BY ym ORDER BY ym;"}
+{"id": "c046", "category": "每月每年", "ordered": false, "question": "高雄每年錄了多少影片", "sql": "SELECT strftime('%Y', taken_at) AS y, COUNT(*) AS n FROM photos WHERE is_video = 1 AND (region LIKE '%高雄%' OR city LIKE '%高雄%' OR place_name LIKE '%高雄%') GROUP BY y ORDER BY y;"}
+{"id": "c047", "category": "每月每年", "ordered": false, "question": "歷年來每年的照片量", "sql": "SELECT strftime('%Y', taken_at) AS y, COUNT(*) AS n FROM photos WHERE is_video = 0 GROUP BY y ORDER BY y;"}
+{"id": "c048", "category": "每月每年", "ordered": false, "question": "2022年各月份照片張數", "sql": "SELECT strftime('%Y-%m', taken_at) AS ym, COUNT(*) AS n FROM photos WHERE is_video = 0 AND strftime('%Y', taken_at) = '2022' GROUP BY ym ORDER BY ym;"}
+{"id": "c049", "category": "查不到", "ordered": false, "question": "每年中秋節烤肉那天拍了幾張照片", "sql": "SELECT 'UNSUPPORTED';"}
+{"id": "c050", "category": "查不到", "ordered": false, "question": "歷年母親節的照片總共多少張", "sql": "SELECT 'UNSUPPORTED';"}
+{"id": "c051", "category": "查不到", "ordered": false, "question": "去年除夕圍爐拍了幾張照片", "sql": "SELECT 'UNSUPPORTED';"}
+{"id": "c052", "category": "查不到", "ordered": false, "question": "每年端午節拍了多少照片", "sql": "SELECT 'UNSUPPORTED';"}
+{"id": "c053", "category": "查不到", "ordered": false, "question": "用手機拍的照片一共幾張", "sql": "SELECT 'UNSUPPORTED';"}
+{"id": "c054", "category": "查不到", "ordered": false, "question": "聖誕老公公出現在幾張照片裡", "sql": "SELECT 'UNSUPPORTED';"}
+{"id": "c055", "category": "查不到", "ordered": false, "question": "我的照片裡有幾張是黑白的", "sql": "SELECT 'UNSUPPORTED';"}
+{"id": "c056", "category": "查不到", "ordered": false, "question": "前鏡頭自拍的照片總共幾張", "sql": "SELECT 'UNSUPPORTED';"}
+{"id": "c057", "category": "查不到", "ordered": false, "question": "照片裡有國旗的一共多少張", "sql": "SELECT 'UNSUPPORTED';"}
+{"id": "c058", "category": "查不到", "ordered": false, "question": "現在手機還剩多少容量", "sql": "SELECT 'UNSUPPORTED';"}
+{"id": "c059", "category": "查不到", "ordered": false, "question": "哪些照片是朋友傳給我的", "sql": "SELECT 'UNSUPPORTED';"}
+{"id": "c060", "category": "查不到", "ordered": false, "question": "跨年夜拍到煙火的照片有幾張", "sql": "SELECT 'UNSUPPORTED';"}
