@@ -11,7 +11,7 @@ Photo times and locations are stored in a local SQLite database, a small local m
 ## Status
 
 - Early version. The interface is in Traditional Chinese and place names cover Taiwan only.
-- **The model file is not published yet.** Without it, asking questions does not work. Importing photos, the map and the event albums do not need it.
+- The model file is a separate download of about 2.1 GB from [Hugging Face](https://huggingface.co/tototal999/photo-sql-v5-gguf). Importing photos, the map and the event albums do not need it.
 - There are no automated tests yet.
 
 ## Features
@@ -26,19 +26,29 @@ Photo times and locations are stored in a local SQLite database, a small local m
 
 Both screenshots use computer-drawn pictures with made-up times and places. The model name in the status line is illustrative.
 
-## Run without the model
+## Run
 
 Requires Python 3.12 or later. On a Mac with Apple silicon:
 
 ```bash
+brew install llama.cpp python
 git clone https://github.com/tototal999/photo-query.git
+cd photo-query
+mkdir -p models
+curl -L -o models/photo-sql-v5-q8_0.gguf https://huggingface.co/tototal999/photo-sql-v5-gguf/resolve/main/photo-sql-v5-q8_0.gguf
+bash start_ui.command
+```
+
+To run without the model, replace everything after `git clone` with:
+
+```bash
 cd photo-query
 python3 -m venv .venv-mac
 .venv-mac/bin/pip install -r requirements.txt
 .venv-mac/bin/python app.py --open
 ```
 
-See the [Chinese README](README.md) for Windows and for running with the model through [llama.cpp](https://github.com/ggml-org/llama.cpp).
+See the [Chinese README](README.md) for Windows.
 
 ## Privacy
 

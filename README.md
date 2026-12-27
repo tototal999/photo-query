@@ -13,7 +13,7 @@
 ## 目前狀態
 
 - 早期版本，介面與說明為繁體中文，地名只涵蓋台灣。
-- **模型檔尚未公開。** 沒有模型時，「提問」不能用，啟動檔也會停在「找不到模型檔」。匯入照片、台灣地圖和事件相簿不需要模型，可依「沒有模型時」一節啟動。
+- 模型檔要另外從 [Hugging Face](https://huggingface.co/tototal999/photo-sql-v5-gguf) 下載，約 2.1 GB。匯入照片、台灣地圖和事件相簿不需要模型，可依「沒有模型時」一節啟動。
 - 還沒有自動化測試，程式改動要手動驗證。
 
 ## 功能
@@ -39,6 +39,8 @@
 brew install llama.cpp python
 git clone https://github.com/tototal999/photo-query.git
 cd photo-query
+mkdir -p models
+curl -L -o models/photo-sql-v5-q8_0.gguf https://huggingface.co/tototal999/photo-sql-v5-gguf/resolve/main/photo-sql-v5-q8_0.gguf
 bash start_ui.command
 ```
 
@@ -47,9 +49,10 @@ bash start_ui.command
 1. 安裝 [Python](https://www.python.org/downloads/)，勾選「Add python.exe to PATH」。
 2. 下載本專案。
 3. 從 [llama.cpp Releases](https://github.com/ggml-org/llama.cpp/releases) 下載 Windows x64 版，解壓縮到專案的 `llama.cpp` 資料夾，讓 `llama.cpp\llama-server.exe` 存在。
-4. 雙擊 `start_ui.bat`。
+4. 下載[模型檔](https://huggingface.co/tototal999/photo-sql-v5-gguf/resolve/main/photo-sql-v5-q8_0.gguf)，在專案裡新增 `models` 資料夾，把檔案放進去，讓 `models\photo-sql-v5-q8_0.gguf` 存在。
+5. 雙擊 `start_ui.bat`。
 
-第一次啟動會下載 Python 套件，需要網路。模型檔的位置是 `models/photo-sql-v5-q8_0.gguf`。
+第一次啟動會下載 Python 套件，需要網路。模型只要下載一次，少了它，啟動檔會停在「找不到模型檔」。
 
 ### 沒有模型時
 
@@ -117,7 +120,7 @@ name,latitude,longitude,radius_km
 
 ## 模型
 
-以 [Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B)（Apache-2.0）做 LoRA 微調，格式是 GGUF Q8_0，約 2.1 GB。訓練題 825 題、驗證題 105 題，都由 `gen_data.py` 產生，不含真實照片資料。
+模型檔在 [tototal999/photo-sql-v5-gguf](https://huggingface.co/tototal999/photo-sql-v5-gguf)，以 [Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B)（Apache-2.0）做 LoRA 微調，格式是 GGUF Q8_0，約 2.1 GB。訓練題 825 題、驗證題 105 題，都由 `gen_data.py` 產生，不含真實照片資料。
 
 ### 成績
 
