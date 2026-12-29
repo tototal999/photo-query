@@ -2,7 +2,8 @@
 只有按下「開始匯入」時，才會執行 photos_to_sqlite.py 重建資料庫。
 
 用法：python app.py [--open]
-平常直接執行 start_ui.bat（Mac 是 start_ui.command），會同時啟動 llama.cpp 模型服務和這個網頁。
+問題先由分類器（router.py）回答，它沒把握的才交給 2B 模型。沒有放模型檔的是基本版，沒把握的問題會顯示「無法判斷」。
+平常直接執行 start_ui.bat（Mac 是 start_ui.command），有模型檔就會同時啟動 llama.cpp 模型服務。
 """
 import argparse
 import io
@@ -28,11 +29,13 @@ import pillow_heif
 
 import events
 from eval import ask, extract
+from router import Router
 
 pillow_heif.register_heif_opener()
 Image.MAX_IMAGE_PIXELS = 500_000_000  # 自己的全景照可能很大
 HERE = Path(__file__).parent
 MAX_ROWS = 500
+MODEL_FILE = HERE / "models" / "photo-sql-v5-q8_0.gguf"  # 選配，沒有就是基本版
 EVENT_NAMES = HERE / "event_names.json"  # 改過的事件名稱。photos.db 每次匯入都會重建，所以另外存
 VIDEO = {".mov", ".mp4"}
 
@@ -85,6 +88,13 @@ def gallery(rows):
     return items
 
 
+@lru_cache(maxsize=1)
+def router(imported_at):
+    """地名清單來自資料庫，所以重新匯入後（檔案時間改變）要重建。"""
+    with connect() as con:
+        return Router(con)
+
+
 # 模型訓練後仍會答錯的兩種問題，在這裡擋下來，不顯示錯的數字
 MOVING_HOLIDAY = re.compile(
     r"中秋(?![天季意])|端午|母親節|除夕|春節|農曆|大年初|(?<![拍去錄看照])過年(?![輕紀糕底終貨])|元宵|七夕|清明(?!上河)|重陽節|中元節|冬至|感恩節|復活節")
@@ -113,15 +123,17 @@ def answer(question):
     holiday = moving_holiday(question)
     if holiday:
         return {"kind": "unsupported", "reason": f"「{holiday}」每年的日期不同，資料庫沒有對照。請改問日期，例如「2023年9月29日拍了幾張照片」。"}
-    start = time.monotonic()
-    try:
-        text, _ = ask(args.model_url, SYSTEM, question)
-    except (urllib.error.URLError, OSError):
-        return {"kind": "offline"}
-    out = {"seconds": round(time.monotonic() - start, 1)}
-    sql, _ = extract(text)
+    sql, out = router(args.db.stat().st_mtime_ns).explain(question)["sql"], {"by": "分類器"}
     if not sql:
-        return {**out, "kind": "error", "sql": text, "error": "模型沒有產生 SQL"}
+        start = time.monotonic()
+        try:
+            text, _ = ask(args.model_url, SYSTEM, question)
+        except (urllib.error.URLError, OSError):
+            return {"kind": "offline" if MODEL_FILE.exists() else "unsure"}
+        out = {"by": "模型", "seconds": round(time.monotonic() - start, 1)}
+        sql, _ = extract(text)
+        if not sql:
+            return {**out, "kind": "error", "sql": text, "error": "模型沒有產生 SQL"}
     # SQLite 由早到晚排序時，沒有時間的會排最前面，改成排最後，否則「最早的照片」會答錯
     sql = re.sub(r"ORDER BY taken_at(?: ASC)?(?=\s*(?:LIMIT\b|;|$))", "ORDER BY taken_at NULLS LAST", sql)
     out["sql"] = sql
@@ -410,7 +422,8 @@ def status():
             model = json.load(r)["data"][0]["id"]
     except (urllib.error.URLError, OSError, ValueError, KeyError, IndexError):
         model = None
-    return {"ready": ready, "photos": photos or 0, "videos": videos or 0, "first": (first or "")[:10], "last": (last or "")[:10], "model": model}
+    return {"ready": ready, "photos": photos or 0, "videos": videos or 0, "first": (first or "")[:10], "last": (last or "")[:10], "model": model,
+            "basic": model is None and not MODEL_FILE.exists()}
 
 
 if __name__ == "__main__":

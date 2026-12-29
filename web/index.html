@@ -153,10 +153,10 @@ let asked = false;
 async function status() {
   try {
     const s = await (await fetch("/api/status")).json();
-    const model = s.model === null ? "模型未啟動" : "模型：" + s.model;
+    const model = s.basic ? "基本版（沒有 2B 模型）" : s.model === null ? "模型未啟動" : "模型：" + s.model;
     if (!s.ready) { $("status").textContent = "還沒有照片資料，請先選擇照片資料夾"; $("status").className = "warn"; if (!asked) { asked = true; openFolder(); } return; }
     $("status").textContent = `${s.photos} 張照片、${s.videos} 支影片，${s.first} 到 ${s.last}｜${model}`;
-    $("status").className = s.model === null ? "bad" : "ok";
+    $("status").className = s.model === null && !s.basic ? "bad" : "ok";
   } catch { $("status").textContent = "網頁服務已停止"; $("status").className = "bad"; }
 }
 
@@ -210,6 +210,8 @@ function render(question, r, box = $("result")) {
     out.push(alertBox("warning", "這次的答案不可靠", `${r.error}請到「台灣地圖」點「${r.place}」看照片，或換個說法再問一次。`));
   } else if (r.kind === "empty") {
     out.push(alertBox("info", "還沒有照片資料", "請先按右上角的「選擇照片資料夾」。"));
+  } else if (r.kind === "unsure") {
+    out.push(alertBox("info", "無法判斷", "基本版只會回答常見的問法，例如「去年在台南拍了幾張照片」。換個說法再試，或照 使用說明.txt 加上 2B 模型。"));
   } else if (r.kind === "offline") {
     out.push(alertBox("error", "模型服務沒有啟動", "請執行專案資料夾裡的 start_ui.bat（Mac 是 start_ui.command），等狀態列出現模型名稱後再查一次。"));
   } else {
@@ -217,7 +219,7 @@ function render(question, r, box = $("result")) {
   }
   if (r.sql) {
     const d = el("details"); d.open = true;
-    d.append(el("summary", "", `實際執行的 SQL${r.seconds != null ? `，模型花了 ${r.seconds} 秒` : ""}`), el("pre", "", r.sql));
+    d.append(el("summary", "", `實際執行的 SQL，${r.by === "分類器" ? "由分類器回答" : `模型花了 ${r.seconds} 秒`}`), el("pre", "", r.sql));
     out.push(d);
   }
   box.replaceChildren(...out);
@@ -227,7 +229,7 @@ async function ask(question) {
   question = question.trim();
   if (!question || $("go").disabled) return;
   $("go").disabled = true; $("go").textContent = "查詢中";
-  $("result").replaceChildren(el("p", "q", question), el("p", "msg", "模型正在產生 SQL"));
+  $("result").replaceChildren(el("p", "q", question), el("p", "msg", "查詢中"));
   try {
     const res = await fetch("/api/ask", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({question})});
     render(question, await res.json());

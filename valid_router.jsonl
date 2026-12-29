@@ -1,0 +1,64 @@
+{"question": "去年在墾丁一共拍幾張", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND (region LIKE '%墾丁%' OR city LIKE '%墾丁%' OR place_name LIKE '%墾丁%') AND strftime('%Y', taken_at) = strftime('%Y', 'now', 'localtime', 'start of year', '-1 year');"}
+{"question": "前年日月潭照片多少張", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND (region LIKE '%日月潭%' OR city LIKE '%日月潭%' OR place_name LIKE '%日月潭%') AND strftime('%Y', taken_at) = strftime('%Y', 'now', 'localtime', 'start of year', '-2 year');"}
+{"question": "屏東的影片總共多少支", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 1 AND (region LIKE '%屏東%' OR city LIKE '%屏東%' OR place_name LIKE '%屏東%');"}
+{"question": "今年拍了多少支影片", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 1 AND strftime('%Y', taken_at) = strftime('%Y', 'now', 'localtime');"}
+{"question": "上個月拍的照片給我看", "sql": "SELECT filename, taken_at FROM photos WHERE is_video = 0 AND strftime('%Y-%m', taken_at) = strftime('%Y-%m', 'now', 'localtime', 'start of month', '-1 month') ORDER BY taken_at;"}
+{"question": "我想看去年在花蓮拍的影片", "sql": "SELECT filename, taken_at FROM photos WHERE is_video = 1 AND (region LIKE '%花蓮%' OR city LIKE '%花蓮%' OR place_name LIKE '%花蓮%') AND strftime('%Y', taken_at) = strftime('%Y', 'now', 'localtime', 'start of year', '-1 year') ORDER BY taken_at;"}
+{"question": "最後一次去九份拍的照片是哪張", "sql": "SELECT filename, taken_at FROM photos WHERE is_video = 0 AND (region LIKE '%九份%' OR city LIKE '%九份%' OR place_name LIKE '%九份%') ORDER BY taken_at DESC LIMIT 1;"}
+{"question": "台中最早的兩張照片", "sql": "SELECT filename, taken_at FROM photos WHERE is_video = 0 AND (region LIKE '%台中%' OR city LIKE '%台中%' OR place_name LIKE '%台中%') ORDER BY taken_at LIMIT 2;"}
+{"question": "去年哪個縣市的照片最多", "sql": "SELECT region, COUNT(*) AS n FROM photos WHERE is_video = 0 AND strftime('%Y', taken_at) = strftime('%Y', 'now', 'localtime', 'start of year', '-1 year') AND region IS NOT NULL GROUP BY region ORDER BY n DESC LIMIT 1;"}
+{"question": "每年各拍了幾張照片", "sql": "SELECT strftime('%Y', taken_at) AS y, COUNT(*) AS n FROM photos WHERE is_video = 0 GROUP BY y ORDER BY y;"}
+{"question": "2021年各縣市照片數量", "sql": "SELECT region, COUNT(*) AS n FROM photos WHERE is_video = 0 AND strftime('%Y', taken_at) = '2021' AND region IS NOT NULL GROUP BY region ORDER BY region;"}
+{"question": "影片最多的前三個縣市", "sql": "SELECT region, COUNT(*) AS n FROM photos WHERE is_video = 1 AND region IS NOT NULL GROUP BY region ORDER BY n DESC LIMIT 3;"}
+{"question": "台東哪一年照片最多", "sql": "SELECT strftime('%Y', taken_at) AS y, COUNT(*) AS n FROM photos WHERE is_video = 0 AND (region LIKE '%台東%' OR city LIKE '%台東%' OR place_name LIKE '%台東%') GROUP BY y ORDER BY n DESC LIMIT 1;"}
+{"question": "2020年8月在台南有幾張照片", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND (region LIKE '%台南%' OR city LIKE '%台南%' OR place_name LIKE '%台南%') AND strftime('%Y-%m', taken_at) = '2020-08';"}
+{"question": "安平的照片", "sql": "SELECT filename, taken_at FROM photos WHERE is_video = 0 AND (region LIKE '%安平%' OR city LIKE '%安平%' OR place_name LIKE '%安平%') ORDER BY taken_at;"}
+{"question": "去年的影片", "sql": "SELECT filename, taken_at FROM photos WHERE is_video = 1 AND strftime('%Y', taken_at) = strftime('%Y', 'now', 'localtime', 'start of year', '-1 year') ORDER BY taken_at;"}
+{"question": "去年在東瀛拍的照片有幾張", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND country LIKE '%日本%' AND strftime('%Y', taken_at) = strftime('%Y', 'now', 'localtime', 'start of year', '-1 year');"}
+{"question": "去年暑假拍了幾張照片", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND strftime('%Y-%m', taken_at) BETWEEN strftime('%Y', 'now', 'localtime', 'start of year', '-1 year') || '-07' AND strftime('%Y', 'now', 'localtime', 'start of year', '-1 year') || '-08';"}
+{"question": "除了高雄以外的照片有幾張", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND region NOT LIKE '%高雄%';"}
+{"question": "不是在台南拍的照片有幾張", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND region NOT LIKE '%台南%';"}
+{"question": "2019年以後的照片有幾張", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND strftime('%Y', taken_at) > '2019';"}
+{"question": "2019年之前在高雄拍的影片有幾支", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 1 AND (region LIKE '%高雄%' OR city LIKE '%高雄%' OR place_name LIKE '%高雄%') AND strftime('%Y', taken_at) < '2019';"}
+{"question": "2018年到現在拍了幾張照片", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND strftime('%Y', taken_at) >= '2018';"}
+{"question": "去年到今年拍了幾張照片", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND strftime('%Y', taken_at) >= strftime('%Y', 'now', 'localtime', 'start of year', '-1 year');"}
+{"question": "從前年到上個月的照片有幾張", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND strftime('%Y', taken_at) >= strftime('%Y', 'now', 'localtime', 'start of year', '-2 year') AND strftime('%Y-%m', taken_at) <= strftime('%Y-%m', 'now', 'localtime', 'start of month', '-1 month');"}
+{"question": "去年底拍的照片有幾張", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND strftime('%Y-%m', taken_at) = strftime('%Y', 'now', 'localtime', 'start of year', '-1 year') || '-12';"}
+{"question": "今年上半年拍幾張照片", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND strftime('%Y-%m', taken_at) BETWEEN strftime('%Y', 'now', 'localtime') || '-01' AND strftime('%Y', 'now', 'localtime') || '-06';"}
+{"question": "去年週末在台北拍幾張", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND (region LIKE '%台北%' OR city LIKE '%台北%' OR place_name LIKE '%台北%') AND strftime('%Y', taken_at) = strftime('%Y', 'now', 'localtime', 'start of year', '-1 year') AND strftime('%w', taken_at) IN ('0', '6');"}
+{"question": "上週拍的照片有幾張", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND date(taken_at) BETWEEN date('now', 'localtime', 'weekday 0', '-13 day') AND date('now', 'localtime', 'weekday 0', '-7 day');"}
+{"question": "晚上在高雄拍的照片有幾張", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND (region LIKE '%高雄%' OR city LIKE '%高雄%' OR place_name LIKE '%高雄%') AND strftime('%H', taken_at) >= '18';"}
+{"question": "上個月底錄的影片有哪些", "sql": "SELECT filename, taken_at FROM photos WHERE is_video = 1 AND date(taken_at) BETWEEN date('now', 'localtime', 'start of month', '-10 day') AND date('now', 'localtime', 'start of month', '-1 day') ORDER BY taken_at;"}
+{"question": "去年拍最少照片的是哪個月", "sql": "SELECT strftime('%Y-%m', taken_at) AS ym, COUNT(*) AS n FROM photos WHERE is_video = 0 AND strftime('%Y', taken_at) = strftime('%Y', 'now', 'localtime', 'start of year', '-1 year') GROUP BY ym ORDER BY n LIMIT 1;"}
+{"question": "台南和高雄哪裡的照片比較多", "sql": "SELECT region, COUNT(*) AS n FROM photos WHERE is_video = 0 AND region IN ('台南市', '高雄市') GROUP BY region ORDER BY n DESC LIMIT 1;"}
+{"question": "今年比去年多拍幾張照片", "sql": "SELECT SUM(strftime('%Y', taken_at) = strftime('%Y', 'now', 'localtime')) - SUM(strftime('%Y', taken_at) = strftime('%Y', 'now', 'localtime', 'start of year', '-1 year')) FROM photos WHERE is_video = 0;"}
+{"question": "2020年和2022年照片總共幾張", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND strftime('%Y', taken_at) IN ('2020', '2022');"}
+{"question": "最近一個月拍了幾張照片", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND date(taken_at) > date('now', 'localtime', '-1 month');"}
+{"question": "每年三月拍的照片有幾張", "sql": "SELECT COUNT(*) FROM photos WHERE is_video = 0 AND strftime('%m', taken_at) = '03';"}
+{"question": "平均每個月拍幾張照片", "sql": "SELECT AVG(n) FROM (SELECT COUNT(*) AS n FROM photos WHERE is_video = 0 GROUP BY strftime('%Y-%m', taken_at));"}
+{"question": "我去過幾個縣市", "sql": "SELECT COUNT(DISTINCT region) FROM photos;"}
+{"question": "去年有幾天有拍照片", "sql": "SELECT COUNT(DISTINCT date(taken_at)) FROM photos WHERE is_video = 0 AND strftime('%Y', taken_at) = strftime('%Y', 'now', 'localtime', 'start of year', '-1 year');"}
+{"question": "去年第二張照片是哪張", "sql": "SELECT filename, taken_at FROM photos WHERE is_video = 0 AND strftime('%Y', taken_at) = strftime('%Y', 'now', 'localtime', 'start of year', '-1 year') ORDER BY taken_at LIMIT 1 OFFSET 1;"}
+{"question": "照片影片在台南各有幾個", "sql": "SELECT is_video, COUNT(*) AS n FROM photos WHERE (region LIKE '%台南%' OR city LIKE '%台南%' OR place_name LIKE '%台南%') GROUP BY is_video ORDER BY is_video;"}
+{"question": "有我的照片有幾張", "sql": "SELECT 'UNSUPPORTED';"}
+{"question": "大樹的照片有幾張", "sql": "SELECT 'UNSUPPORTED';"}
+{"question": "獅子的照片有哪些", "sql": "SELECT 'UNSUPPORTED';"}
+{"question": "牡丹的照片有幾張", "sql": "SELECT 'UNSUPPORTED';"}
+{"question": "觀音的照片有幾張", "sql": "SELECT 'UNSUPPORTED';"}
+{"question": "用三星拍的照片有幾張", "sql": "SELECT 'UNSUPPORTED';"}
+{"question": "拍到我的照片有哪些", "sql": "SELECT 'UNSUPPORTED';"}
+{"question": "去年拍到飛機的照片", "sql": "SELECT 'UNSUPPORTED';"}
+{"question": "在台南拍的貓有幾張", "sql": "SELECT 'UNSUPPORTED';"}
+{"question": "最好看的照片是哪張", "sql": "SELECT 'UNSUPPORTED';"}
+{"question": "去年最清楚的一張照片", "sql": "SELECT 'UNSUPPORTED';"}
+{"question": "照片最大的一張是哪張", "sql": "SELECT 'UNSUPPORTED';"}
+{"question": "最長的影片是哪支", "sql": "SELECT 'UNSUPPORTED';"}
+{"question": "直式的照片有哪些", "sql": "SELECT 'UNSUPPORTED';"}
+{"question": "有老街招牌的照片有幾張", "sql": "SELECT 'UNSUPPORTED';"}
+{"question": "去年和爸爸拍的照片有幾張", "sql": "SELECT 'UNSUPPORTED';"}
+{"question": "在高雄吃飯的照片", "sql": "SELECT 'UNSUPPORTED';"}
+{"question": "楊梅的照片有幾張", "sql": "SELECT 'UNSUPPORTED';"}
+{"question": "水上活動的照片有哪些", "sql": "SELECT 'UNSUPPORTED';"}
+{"question": "去年的合照", "sql": "SELECT 'UNSUPPORTED';"}
+{"question": "黑白照片有幾張", "sql": "SELECT 'UNSUPPORTED';"}
+{"question": "紅色的車有幾張照片", "sql": "SELECT 'UNSUPPORTED';"}

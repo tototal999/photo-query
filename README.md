@@ -6,14 +6,15 @@
 
 ![台灣地圖：依縣市和景點看照片](docs/map.png)
 
-照片的時間和地點存進本機的 SQLite，本機小模型只負責把中文問題轉成 SQL，查詢由資料庫執行，結果顯示在瀏覽器。照片、資料庫和問題都不會傳到外部服務。
+照片的時間和地點存進本機的 SQLite，分類器和本機小模型只負責把中文問題轉成 SQL，查詢由資料庫執行，結果顯示在瀏覽器。照片、資料庫和問題都不會傳到外部服務。
 
 **6 GB 顯示卡的筆電就能訓練這個模型。** 它在一台 RTX 4050 6 GB 的 Windows 筆電上訓練，再到 Mac M4（16 GB）上執行和測試。作者也在同樣是 16 GB 的 Mac M4 上訓練過其他專案的模型。第一版只用 300 題，練不到 10 分鐘，100 題考卷從 9 分變成 95 分。目前用的是第五版，成績見「[模型](#模型)」。
 
 ## 目前狀態
 
 - 早期版本，介面與說明為繁體中文，地名只涵蓋台灣。
-- 模型檔要另外從 [Hugging Face](https://huggingface.co/tototal999/photo-sql-v5-gguf) 下載，約 2.1 GB。匯入照片、台灣地圖和事件相簿不需要模型，可依「沒有模型時」一節啟動。
+- 不放模型檔也能提問，這是基本版，只回答常見問法，其他顯示「無法判斷」。
+- 模型檔要另外從 [Hugging Face](https://huggingface.co/tototal999/photo-sql-v5-gguf) 下載，約 2.1 GB。放進 `models/` 就會自動啟用。
 - 還沒有自動化測試，程式改動要手動驗證。
 
 ## 功能
@@ -52,9 +53,9 @@ bash start_ui.command
 4. 下載[模型檔](https://huggingface.co/tototal999/photo-sql-v5-gguf/resolve/main/photo-sql-v5-q8_0.gguf)，在專案裡新增 `models` 資料夾，把檔案放進去，讓 `models\photo-sql-v5-q8_0.gguf` 存在。
 5. 雙擊 `start_ui.bat`。
 
-第一次啟動會下載 Python 套件，需要網路。模型只要下載一次，少了它，啟動檔會停在「找不到模型檔」。
+第一次啟動會下載 Python 套件，需要網路。模型只要下載一次，少了它會以基本版啟動。
 
-### 沒有模型時
+### 不用啟動檔
 
 Mac：
 
@@ -77,8 +78,8 @@ python -m venv .venv
 ## 運作方式
 
 1. `photos_to_sqlite.py` 讀照片的時間和座標，比對行政區與景點，寫入 `photos.db`。
-2. `app.py` 把問題和 `system_prompt.txt` 送給本機的 llama.cpp（埠 8000）。
-3. 模型回傳一句 `SELECT`。`app.py` 以唯讀方式執行，只准讀 `photos` 表，約 5 秒中斷，最多 500 筆。
+2. `router.py` 的分類器先判斷句型，再用規則抽出時間、地點、照片或影片，套 SQL 模板。信心低於門檻，或問句裡有沒對應到的字，就不回答。
+3. 分類器不回答的，`app.py` 把問題和 `system_prompt.txt` 送給本機的 llama.cpp（埠 8000），由模型寫一句 `SELECT`。沒有模型時顯示「無法判斷」。兩種 SQL 都由 `app.py` 以唯讀方式執行，只准讀 `photos` 表，約 5 秒中斷，最多 500 筆。
 4. 網頁（埠 8765）顯示結果。兩個服務都只開在 `127.0.0.1`。
 
 | 檔案 | 用途 |
@@ -86,6 +87,8 @@ python -m venv .venv
 | `app.py`、`web/` | 網頁服務與介面 |
 | `photos_to_sqlite.py` | 匯入照片 |
 | `events.py` | 把照片分成事件、保存事件名稱 |
+| `router.py`、`classifier.json`、`towns.txt` | 分類器、它的權重、鄉鎮市區名稱 |
+| `train_classifier.py`、`valid_router.jsonl`、`compare_router.py` | 訓練分類器、調門檻的題目、和 2B 比較 |
 | `fake_db.py`、`gen_data.py` | 產生假資料庫和訓練題 |
 | `train.py`、`merge.py`、`serve.py`、`learn.py` | 訓練、合併、在 WSL 試用模型、查看訓練資料 |
 | `eval.py`、`check_test.py`、`test.jsonl` 到 `test5.jsonl` | 評分程式、考卷檢查和五份考卷 |

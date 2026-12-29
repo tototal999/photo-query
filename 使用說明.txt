@@ -6,7 +6,7 @@
 
 1. 安裝 Python 3.10 以上：https://www.python.org/downloads/ ，安裝時勾選「Add python.exe to PATH」。
 2. 雙擊 start_ui.bat，瀏覽器會自動打開。第一次會準備 Python 環境，需要網路。
-3. 用的時候兩個黑色視窗都不要關，用完再把兩個都關掉。
+3. 用的時候黑色視窗不要關，用完再關掉。完整版會有兩個，兩個都要關。
 
 
 【Mac】Apple 晶片，M1 到 M4
@@ -17,7 +17,7 @@
    輸入 Mac 登入密碼時，畫面不會顯示你打的字，這是正常的。
 3. 裝完後，照終端機最後「Next steps」列出的指令貼上執行，不然會找不到 brew。
 4. 執行：
-   brew install llama.cpp python
+   brew install python
 
 每次使用
 1. 打開終端機，輸入 bash，再按一個空格，先不要按 Enter。
@@ -25,6 +25,17 @@
    第一次會準備 Python 環境，需要網路，等比較久。
 3. 如果 Mac 詢問是否允許終端機存取「文件」或外接硬碟，按「允許」。
 4. 用的時候終端機不要關，用完關掉視窗就會停止。
+
+
+【基本版和完整版】
+
+剛下載的是基本版，常見的問法會直接回答，例如「去年在台南拍了幾張照片」。其他問法會顯示「無法判斷」。
+加上 2B 模型就是完整版，「無法判斷」的問題會交給模型回答。先關掉程式，再照下面做：
+1. 下載模型檔（約 2.1 GB）：https://huggingface.co/tototal999/photo-sql-v5-gguf/resolve/main/photo-sql-v5-q8_0.gguf
+2. 在這個資料夾裡新增 models 資料夾，把模型檔放進去，檔名不要改。
+3. Windows：從 https://github.com/ggml-org/llama.cpp/releases 下載 Windows x64 版，解壓縮到 llama.cpp 資料夾，讓 llama.cpp\llama-server.exe 存在。
+   Mac：在終端機執行 brew install llama.cpp
+4. 重新啟動，會自動偵測到模型。
 
 
 【第一次匯入照片】
