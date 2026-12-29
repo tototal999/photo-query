@@ -6,12 +6,12 @@ Finding one trip among more than ten thousand phone photos takes time. This proj
 
 ![Taiwan map: browse photos by county and attraction](docs/map.png)
 
-Photo times and locations are stored in a local SQLite database, a small local model turns each question into SQL, and the results open in your browser. No photo, database or question is sent to an external service.
+Photo times and locations are stored in a local SQLite database, a small classifier turns common questions into SQL and an optional local model handles the rest, and the results open in your browser. No photo, database or question is sent to an external service.
 
 ## Status
 
 - Early version. The interface is in Traditional Chinese and place names cover Taiwan only.
-- The model file is a separate download of about 2.1 GB from [Hugging Face](https://huggingface.co/tototal999/photo-sql-v5-gguf). Importing photos, the map and the event albums do not need it.
+- The model file is a separate download of about 2.1 GB from [Hugging Face](https://huggingface.co/tototal999/photo-sql-v5-gguf). It is optional. Without it, the app answers common questions only and shows 「無法判斷」 (cannot tell) for the rest.
 - There are no automated tests yet.
 
 ## Features

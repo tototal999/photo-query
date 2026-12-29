@@ -96,6 +96,42 @@ python -m venv .venv
 | `docs/` | README 的畫面截圖 |
 | `landmarks.csv` | 自訂景點與半徑，附 10 個知名景點 |
 
+### 分類器怎麼判斷
+
+分類器看句子裡的字，判斷你在問哪一種問題。時間和地點由固定規則抽取，SQL 由模板組成。以「去年在台南拍了幾張照片」為例：
+
+1. **抽條件**：規則先抽走「去年」和「台南」，句子變成「〔時間〕在〔地點〕拍了幾張照片」。換成別的年份或縣市，句型還是同一種。
+2. **切成小塊**：把句子切成 1 到 3 個字的片段，例如「幾」「幾張」「拍了幾」。
+3. **加分**：每個片段對 6 種類別各有一個分數，全部加起來。例如「幾」對「計數」加 0.90 分，「最多」對「哪個最多」加 0.89 分。
+4. **換成信心**：總分換算成機率，這題是「計數」95%。低於門檻 40% 就轉交。6 種類別是計數、列表、最早最新、分組統計、哪個最多，以及「轉交」。
+5. **檢查剩下的字**：時間、地點和常用字都抽走後，句子裡還有字就轉交。「去年在東瀛拍了幾張照片」有 89% 的信心是計數，但剩下「東瀛」，直接回答會變成去年的總數，所以不回答。
+6. **套模板**：填入去年和台南，組出 SQL。
+
+第 3 步的分數是訓練出來的。`train_classifier.py` 用 825 題練習題調整 2,276 個片段的分數，方法是 scikit-learn 的邏輯迴歸，用 CPU 就能訓練，訓練和使用時都不呼叫 LLM。練習題由 `gen_data.py` 用固定句型套上地名和時間產生。
+
+| | 分類器 | 2B 模型 |
+| --- | --- | --- |
+| 做法 | 從 6 類選 1 類 | 逐字寫出 SQL |
+| 大小 | 約 130 KB | 約 2.1 GB |
+| 沒教過的問法 | 轉交 | 會嘗試寫，可能寫錯 |
+
+五份考卷共 340 題，答對題數是只用分類器 210、只用 2B 330、兩個都用 331。分類器自己回答的 163 題沒有答錯；它的 210 題裡，另外 47 題是本來就查不到、它也沒有回答。抽取規則是看過考卷後寫的，分數可能偏高。
+
+重新訓練分類器：
+
+```bash
+pip install scikit-learn
+python fake_db.py
+python gen_data.py
+python train_classifier.py
+```
+
+延伸閱讀：
+
+- [Google 機器學習速成課程：邏輯迴歸](https://developers.google.com/machine-learning/crash-course/logistic-regression?hl=zh-tw)（繁體中文）：分數怎麼變成機率、怎麼訓練。
+- [scikit-learn：Working With Text Data](https://scikit-learn.org/1.3/tutorial/text_analytics/working_with_text_data.html)（英文，1.3 版）：怎麼把句子切成片段再訓練分類器。它用的分類方法不同，流程相近。
+- [Hybrid intent classification](https://avchauzov.github.io/blog/2025/hybrid-intent-classification)（英文）：小分類器先答，信心低才交給 LLM。
+
 ### 自訂景點
 
 `landmarks.csv` 每行一個景點，照片落在半徑內就會標上名稱。半徑單位是公里，改完要重新匯入。內附的 10 個座標是概略位置：
