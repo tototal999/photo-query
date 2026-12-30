@@ -19,6 +19,9 @@ Photo times and locations are stored in a local SQLite database, a small classif
 - Imports HEIC, JPEG, PNG, GIF and WebP photos and MOV and MP4 videos from a folder.
 - Matches GPS coordinates to counties, townships and attractions in Taiwan.
 - Answers questions in Chinese by generating a read-only SQL query.
+- Lists the matching photos under the number when you ask how many, up to 500.
+- Tags photos on import using rules in `標籤設定.txt` (dates, lunar holidays, folder names), and lets you add, remove, rename and merge tags. Query them with `#`, for example `#家人 去年拍了幾張`.
+- Counts files with identical content once. No file is deleted.
 - Shows a map of Taiwan with the counties and attractions where photos were taken. Click a county to zoom in, or an attraction to see its photos.
 - Groups photos into events by time and place. Event names can be edited and searched, and typing a year plus 回顧 (for example `2025回顧`) lists that year's events.
 
@@ -52,7 +55,7 @@ See the [Chinese README](README.md) for Windows.
 
 ## Privacy
 
-`photos.db`, `photos.prev.db` and `event_names.json` are created on your computer and contain photo paths, locations or event names. They are listed in `.gitignore`. Remove them before you share the folder.
+`photos.db`, `photos.prev.db`, `event_names.json` and `tags.db` are created on your computer and contain photo paths, locations, event names or tags. They are listed in `.gitignore`. Remove them before you share the folder. `標籤設定.txt` is tracked by git, so do not commit it after adding birthdays or folder names.
 
 ## Model
 

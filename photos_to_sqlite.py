@@ -10,6 +10,8 @@
 景點名稱用 landmarks.csv（中心座標和半徑公里），可自行增修，一張照片可屬於多個景點。
 另外用 attractions.csv（觀光署的全台景點，由 make_attractions.py 產生）補充：每張照片只算最近的一個，
 要在 250 公尺內，而且同一個景點拍 3 張以上才算去過。
+內容完全相同的照片只留路徑排最前面的一張，其他記在 copies，不會刪除檔案。
+照標籤設定.txt 自動貼標籤，規則在 tags.py。
 """
 import argparse
 import csv
@@ -35,6 +37,9 @@ import shapefile
 from shapely import STRtree
 from shapely.geometry import Point, shape
 
+import events
+import tags
+
 pillow_heif.register_heif_opener()
 Image.MAX_IMAGE_PIXELS = 500_000_000  # 自己的全景照可能很大
 
@@ -43,6 +48,8 @@ VIDEO = {".mov", ".mp4"}
 BOUNDARY = Path(__file__).with_name("town_boundary") / "town.zip"
 LANDMARKS = Path(__file__).with_name("landmarks.csv")
 ATTRACTIONS = Path(__file__).with_name("attractions.csv")
+EVENT_NAMES = Path(__file__).with_name("event_names.json")
+TAGS = Path(__file__).with_name("tags.db")
 REACH, ENOUGH = 0.25, 3  # 官方景點：幾公里內、拍幾張以上才算去過
 NEAR = 0.01  # 度，約 1 公里。海邊或港口的點可能落在界線外，取最近的鄉鎮
 
@@ -153,11 +160,14 @@ def to_degree(dms, ref):
 
 
 def read_exif(path):
-    """回傳 (拍攝時間, 緯度, 經度)，讀不到的是 None。"""
+    """回傳 (拍攝時間, 緯度, 經度, 相機, 註記)，讀不到的時間和座標是 None。"""
     with Image.open(path) as im:
         exif = im.getexif()
     taken = lat = lon = None
-    raw = exif.get_ifd(0x8769).get(0x9003)
+    detail = exif.get_ifd(0x8769)
+    raw, comment = detail.get(0x9003), detail.get(0x9286) or ""
+    if isinstance(comment, bytes):
+        comment = comment.decode("latin-1")
     if raw:
         try:
             taken = datetime.strptime(str(raw).strip("\x00 "), "%Y:%m:%d %H:%M:%S")
@@ -170,17 +180,17 @@ def read_exif(path):
         lat = lon = None
     if lat != lat or lon != lon or (lat == 0 and lon == 0):  # NaN 或 0,0 視為沒有 GPS
         lat = lon = None
-    return taken, lat, lon
+    return taken, lat, lon, exif.get(0x010F) or exif.get(0x0110), str(comment)
 
 
 def read_file(path):
-    """回傳 (拍攝時間, 緯度, 經度, 錯誤訊息)。"""
+    """回傳 (拍攝時間, 緯度, 經度, 相機, 註記, 錯誤訊息)。"""
     try:
         if path.suffix.lower() in VIDEO:
-            return None, *read_video_gps(path), None
+            return None, *read_video_gps(path), None, "", None
         return *read_exif(path), None
     except Exception as e:
-        return None, None, None, f"{path.name}: {e}"
+        return None, None, None, None, "", f"{path.name}: {e}"
 
 
 def time_from_name(path):
@@ -189,6 +199,43 @@ def time_from_name(path):
         return datetime.strptime(m[1], "%Y%m%d_%H%M%S") if m else None
     except ValueError:
         return None
+
+
+def uuid_of(path):
+    return hashlib.sha1(path.as_posix().encode()).hexdigest()
+
+
+def same_content(photos):
+    """回傳 {留下的照片: [內容完全相同的其他照片]}。先比檔案大小，大小相同才讀內容。"""
+    sizes, groups = defaultdict(list), defaultdict(list)
+    for p in photos:
+        sizes[p.stat().st_size].append(p)
+    rivals = [p for same in sizes.values() if len(same) > 1 for p in same]
+
+    def digest(p):
+        try:
+            with open(p, "rb") as f:
+                return hashlib.sha256(f.read()).hexdigest()
+        except OSError:
+            return str(p)  # 讀不到的不當成重複，後面會列入讀取失敗
+
+    with ThreadPoolExecutor(6) as pool:
+        for p, h in zip(rivals, pool.map(digest, rivals)):
+            groups[h].append(p)
+    return {g[0]: g[1:] for g in groups.values() if len(g) > 1}
+
+
+def old_copies(db):
+    """上次匯入時略過的重複照片，{略過的 uuid: 留下的 uuid}。"""
+    if not db.exists():
+        return {}
+    con = sqlite3.connect(db)
+    try:
+        return dict(con.execute("SELECT uuid, kept FROM copies"))
+    except sqlite3.OperationalError:  # 舊版程式建的資料庫沒有這張表
+        return {}
+    finally:
+        con.close()
 
 
 def replace(new, db):
@@ -210,6 +257,10 @@ def main():
     ap.add_argument("-o", "--output", type=Path, default=Path("photos.db"))
     ap.add_argument("--exclude", nargs="+", default=[], metavar="資料夾名稱")
     args = ap.parse_args()
+    try:
+        rules = tags.Rules()
+    except ValueError as e:
+        sys.exit(str(e))
     excluded = dict.fromkeys(args.exclude, 0)
     db, found = args.output, set()
     for root in args.folders:
@@ -236,6 +287,9 @@ def main():
     keep = [p for p in files if not (
         p.suffix.lower() in VIDEO and (p.parent, p.stem.lower().removesuffix("_live")) in stills)]
     live = len(files) - len(keep)
+    copies = same_content([p for p in keep if p.suffix.lower() in PHOTO])
+    skipped = {c for group in copies.values() for c in group}
+    keep = [p for p in keep if p not in skipped]
     with ThreadPoolExecutor(6) as pool:
         info = []
         for item in pool.map(read_file, keep):
@@ -243,19 +297,23 @@ def main():
             if len(info) % 50 == 0 or len(info) == len(keep):
                 print(f"進度 {len(info)}/{len(keep)}", flush=True)
 
-    nearest = [attractions.find(lat, lon) for _, lat, lon, _ in info]
+    nearest = [attractions.find(lat, lon) for _, lat, lon, *_ in info]
     count = Counter(nearest)
     coords = {name: (a, o) for name, a, o in attractions.items if count[name] >= ENOUGH}
     coords.update((name, (a, o)) for name, a, o, _ in landmarks.items)
     hidden = misleading(coords, towns, landmarks)
 
-    rows, paths, visits, failed = [], [], [], []
-    for p, (taken, lat, lon, error), official in zip(keep, info, nearest):
+    rows, paths, visits, failed, auto = [], [], [], [], []
+    for p, (taken, lat, lon, camera, comment, error), official in zip(keep, info, nearest):
         is_video = p.suffix.lower() in VIDEO
         if error:
             failed.append(error)
-        taken = taken or time_from_name(p)
-        uuid = hashlib.sha1(p.as_posix().encode()).hexdigest()
+        same = [p, *copies.get(p, ())]
+        taken = taken or next(filter(None, map(time_from_name, same)), None)
+        uuid = uuid_of(p)
+        if not is_video:
+            shot = not error and tags.is_screenshot(same, camera, comment)
+            auto += [(uuid, t) for t in sorted(rules.tags(taken, same, shot))]
         paths.append((uuid, str(p)))
         names = landmarks.find(lat, lon)
         if official in coords and official not in names:
@@ -289,6 +347,12 @@ def main():
         con.executemany("INSERT INTO places VALUES (?,?,?)", [(n, *at) for n, at in coords.items() if n in been])
         con.executemany("INSERT INTO visits VALUES (?,?)", visits)
         con.execute("CREATE INDEX visits_name ON visits (name)")
+        # 自動貼的標籤，和因為內容相同而略過的照片
+        con.execute("CREATE TABLE auto_tags (uuid TEXT, tag TEXT, PRIMARY KEY (uuid, tag))")
+        con.executemany("INSERT INTO auto_tags VALUES (?,?)", auto)
+        con.execute("CREATE TABLE copies (uuid TEXT PRIMARY KEY, kept TEXT, path TEXT)")
+        con.executemany("INSERT INTO copies VALUES (?,?,?)",
+                        [(uuid_of(c), uuid_of(p), str(c)) for p, group in copies.items() for c in group])
         # 記下這次選了什麼，網頁重新匯入時可以直接帶出來
         con.execute("CREATE TABLE source (kind TEXT, value TEXT)")
         con.executemany("INSERT INTO source VALUES (?,?)",
@@ -299,8 +363,19 @@ def main():
         GROUP BY region, city ORDER BY n DESC LIMIT 20""").fetchall()
     marks = con.execute("SELECT name, COUNT(*) FROM visits GROUP BY 1 ORDER BY 2 DESC").fetchall()
     con.close()
+    # 留下的那張可能和上次不同，把貼過的標籤和改過的事件名稱帶過來
+    before, sources = old_copies(db), {}
+    for p in keep:
+        group = [uuid_of(x) for x in (p, *copies.get(p, ()))]
+        group += [before[u] for u in group if u in before]
+        if len(group) > 1:
+            sources[group[0]] = group
+    if sources:
+        with tags.store(TAGS) as con:
+            tags.inherit(con, sources)
+        events.inherit(EVENT_NAMES, sources)
     replace(new, db)
-    print(f"總數 {n}（影片 {v}），有時間 {t}，有 GPS {g}，有地名 {c}，略過原況影片 {live}，讀取失敗 {len(failed)}")
+    print(f"總數 {n}（影片 {v}），有時間 {t}，有 GPS {g}，有地名 {c}，略過原況影片 {live}，略過重複照片 {len(skipped)}，自動貼標籤 {len({u for u, _ in auto})}，讀取失敗 {len(failed)}")
     for row in top:
         print("  ", *row)
     print("景點：", "，".join(f"{a} {b}" for a, b in marks) or "無")

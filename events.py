@@ -127,11 +127,23 @@ def find(years, event_id):
     return next((e for events, _ in years.values() for e in events if e["id"] == event_id), None)
 
 
+def _save(names_path, names):
+    tmp = str(names_path) + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(names, f, ensure_ascii=False, indent=0)
+    os.replace(tmp, names_path)
+
+
 def rename(names_path, ids, name):
     with _lock:
         names = _names(names_path)
         names.update(dict.fromkeys(ids, name))
-        tmp = str(names_path) + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(names, f, ensure_ascii=False, indent=0)
-        os.replace(tmp, names_path)
+        _save(names_path, names)
+
+
+def inherit(names_path, sources):
+    """重複的照片只留一張，留下的那張沒有名稱時，用其他張的。sources 是 {留下的 uuid: 同一張照片的所有 uuid}。"""
+    names = _names(names_path)
+    found = {keep: names[u] for keep, group in sources.items() if keep not in names for u in group if u in names}
+    if found:
+        _save(names_path, {**names, **found})

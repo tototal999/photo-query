@@ -6,6 +6,7 @@
 平常直接執行 start_ui.bat（Mac 是 start_ui.command），有模型檔就會同時啟動 llama.cpp 模型服務。
 """
 import argparse
+import collections
 import io
 import json
 import mimetypes
@@ -28,6 +29,7 @@ from PIL import Image, ImageOps
 import pillow_heif
 
 import events
+import tags
 from eval import ask, extract
 from router import Router
 
@@ -37,6 +39,7 @@ HERE = Path(__file__).parent
 MAX_ROWS = 500
 MODEL_FILE = HERE / "models" / "photo-sql-v5-q8_0.gguf"  # 選配，沒有就是基本版
 EVENT_NAMES = HERE / "event_names.json"  # 改過的事件名稱。photos.db 每次匯入都會重建，所以另外存
+TAGS = HERE / "tags.db"  # 手動貼的標籤，同樣另外存
 VIDEO = {".mov", ".mp4"}
 
 ap = argparse.ArgumentParser()
@@ -67,8 +70,13 @@ def only_photos(action, arg1, arg2, dbname, source):
     return sqlite3.SQLITE_DENY
 
 
-def query(sql):
+def query(sql, ids=None):
+    """有 ids 時只查這些照片。"""
     with connect() as con:
+        if ids is not None:
+            # 同名的暫存表會蓋過原本的 photos，SQL 不用改
+            con.execute("CREATE TEMP TABLE photos AS SELECT * FROM main.photos WHERE 0")
+            con.executemany("INSERT INTO temp.photos SELECT * FROM main.photos WHERE uuid = ?", [(u,) for u in ids])
         end = time.monotonic() + 5
         con.set_authorizer(only_photos)
         con.set_progress_handler(lambda: time.monotonic() > end, 10000)
@@ -77,15 +85,48 @@ def query(sql):
         return [d[0] for d in cur.description], rows
 
 
-def gallery(rows):
+def tags_by_photo():
+    with connect() as con, tags.store(TAGS) as mine:
+        return tags.load(con, mine)
+
+
+def item(uuid, name, taken, region, city, place, video, tagged):
+    return {"id": uuid, "name": name, "taken": taken, "video": bool(video), "tags": sorted(tagged.get(uuid, ())),
+            "where": " ".join(x for x in (region, city) if x) + (f"（{place}）" if place else "")}
+
+
+def photos_where(condition, order, ids=None):
+    """列出全部符合的照片，不限張數。"""
+    tagged = tags_by_photo()
+    with connect() as con:
+        rows = con.execute(f"""SELECT uuid, filename, taken_at, region, city, place_name, is_video FROM photos JOIN files USING (uuid)
+            WHERE is_video = 0 AND {condition} ORDER BY {order}""").fetchall()
+    return {"kind": "gallery", "more": False, "items": [item(*r, tagged) for r in rows if ids is None or r[0] in ids]}
+
+
+def gallery(rows, ids=None):
+    tagged = tags_by_photo()
     with connect() as con:
         items = []
         for name, taken in dict.fromkeys(rows):  # 不同資料夾可能有同名同時間的檔案，各列一次就好
             for uuid, region, city, place, video in con.execute(
                     "SELECT uuid, region, city, place_name, is_video FROM photos WHERE filename IS ? AND taken_at IS ?", (name, taken)):
-                items.append({"id": uuid, "name": name, "taken": taken, "video": bool(video),
-                              "where": " ".join(x for x in (region, city) if x) + (f"（{place}）" if place else "")})
+                if ids is None or uuid in ids:
+                    items.append(item(uuid, name, taken, region, city, place, video, tagged))
     return items
+
+
+COUNT_SQL = re.compile(r"SELECT COUNT\(\*\)(?: AS \w+)? FROM photos((?: WHERE .+?)?)\s*;?\s*", re.S | re.I)
+
+
+def counted(sql, ids=None):
+    """數張數的 SQL 改成列出它數到的那些照片，條件不變。看不懂的寫法就不列。"""
+    m = COUNT_SQL.fullmatch(sql)
+    if not m or re.search(r"\b(?:GROUP|ORDER|LIMIT|UNION)\b", m[1], re.I):
+        return {}
+    _, rows = query(f"SELECT uuid, filename, taken_at, region, city, place_name, is_video FROM photos{m[1]} ORDER BY taken_at NULLS LAST, filename", ids)
+    tagged = tags_by_photo()
+    return {"more": len(rows) > MAX_ROWS, "items": [item(*r, tagged) for r in rows[:MAX_ROWS]]}
 
 
 @lru_cache(maxsize=1)
@@ -110,6 +151,27 @@ def moving_holiday(question):
     return m[0] if m and not FULL_DATE.search(question) else None
 
 
+# 模型常把時段算錯，例如把「上午」當成週一到週五，所以由這裡篩選，問句拿掉時段再往下問
+HOURS = {"凌晨": (0, 4), "早上": (5, 11), "上午": (5, 11), "中午": (12, 12), "下午": (13, 17), "晚上": (18, 23)}
+HOUR_WORD = re.compile(rf"在?({'|'.join(HOURS)})(?!茶)(?:的?時候|的?時段)?")
+CLOCK = re.compile(r"[\d一二兩三四五六七八九十]\s*(?:點|時(?![候段間])|[:：]\s*\d)")  # 有寫幾點的，模型答得對
+
+
+def split_hours(question):
+    """回傳 (拿掉時段的問句, 時段清單)。"""
+    words = list(dict.fromkeys(HOUR_WORD.findall(question)))
+    if not words or CLOCK.search(question):
+        return question, []
+    rest = re.sub(r"^的", "", HOUR_WORD.sub("", question).strip())
+    return "列出所有照片" if tags.LIST_ALL.fullmatch(rest) else rest, words
+
+
+def taken_between(first, last, ids):
+    with connect() as con:
+        found = {u for u, in con.execute("SELECT uuid FROM photos WHERE CAST(substr(taken_at, 12, 2) AS INTEGER) BETWEEN ? AND ?", (first, last))}
+    return found if ids is None else found & ids
+
+
 def missed_shifen(question, sql):
     """問的是「十分」這個地方，SQL 卻沒有用它當條件。"""
     if "UNSUPPORTED" in sql:
@@ -120,17 +182,47 @@ def missed_shifen(question, sql):
 def answer(question):
     if not args.db.exists():
         return {"kind": "empty"}
+    if re.search("[#＃]", question):
+        return answer_tags(question)
+    return answer_question(question)
+
+
+def answer_tags(question):
+    """先用標籤篩出照片，剩下的問句再照原本的流程回答。"""
+    tagged = tags_by_photo()
+    known = {t for names in tagged.values() for t in names}
+    names, rest = tags.parse(question, known)
+    missing = [n for n in names if n not in known]
+    if missing or not names:
+        return {"kind": "notag", "missing": missing, "known": sorted(known)}
+    ids = {u for u, have in tagged.items() if have.issuperset(names)}
+    if not rest:
+        return {**photos_where("1", "taken_at NULLS LAST, path", ids), "tags": names}
+    if "影片" in rest:
+        return {"kind": "unsupported", "reason": "標籤只貼在照片上，影片沒有標籤。", "tags": names}
+    return {**answer_question(rest, ids), "tags": names, "rest": rest}
+
+
+def answer_question(question, ids=None):
     holiday = moving_holiday(question)
     if holiday:
         return {"kind": "unsupported", "reason": f"「{holiday}」每年的日期不同，資料庫沒有對照。請改問日期，例如「2023年9月29日拍了幾張照片」。"}
-    sql, out = router(args.db.stat().st_mtime_ns).explain(question)["sql"], {"by": "分類器"}
+    question, words = split_hours(question)
+    out = {"by": "分類器"}
+    if words:
+        if len(words) > 1 or re.search("除了|以外|之外|不是", question):
+            return {"kind": "unsupported", "reason": f"一次只能問一個時段，例如「{words[0]}拍了幾張照片」。"}
+        first, last = HOURS[words[0]]
+        ids = taken_between(first, last, ids)
+        out["hours"] = f"{words[0]}（{first}:00 到 {last}:59）"
+    sql = router(args.db.stat().st_mtime_ns).explain(question)["sql"]
     if not sql:
         start = time.monotonic()
         try:
             text, _ = ask(args.model_url, SYSTEM, question)
         except (urllib.error.URLError, OSError):
             return {"kind": "offline" if MODEL_FILE.exists() else "unsure"}
-        out = {"by": "模型", "seconds": round(time.monotonic() - start, 1)}
+        out = {**out, "by": "模型", "seconds": round(time.monotonic() - start, 1)}
         sql, _ = extract(text)
         if not sql:
             return {**out, "kind": "error", "sql": text, "error": "模型沒有產生 SQL"}
@@ -138,7 +230,7 @@ def answer(question):
     sql = re.sub(r"ORDER BY taken_at(?: ASC)?(?=\s*(?:LIMIT\b|;|$))", "ORDER BY taken_at NULLS LAST", sql)
     out["sql"] = sql
     try:
-        cols, rows = query(sql)
+        cols, rows = query(sql, ids)
     except (sqlite3.Error, sqlite3.Warning) as e:
         return {**out, "kind": "error", "error": str(e)}
     out["more"], rows = len(rows) > MAX_ROWS, rows[:MAX_ROWS]
@@ -147,10 +239,10 @@ def answer(question):
     if rows == [("UNSUPPORTED",)]:
         return {**out, "kind": "unsupported"}
     if cols == ["filename", "taken_at"]:
-        return {**out, "kind": "gallery", "items": gallery(rows)}
+        return {**out, "kind": "gallery", "items": gallery(rows, ids)}
     if len(rows) == 1 and len(cols) == 1:
         video, photo = "is_video = 1" in sql, "is_video = 0" in sql
-        return {**out, "kind": "number", "value": rows[0][0],
+        return {**out, **counted(sql, ids), "kind": "number", "value": rows[0][0],
                 "unit": "支影片" if video and not photo else "張照片" if photo and not video else ""}
     return {**out, "kind": "table", "columns": cols, "rows": rows}
 
@@ -177,14 +269,15 @@ def photos_at(name):
         rows = con.execute("""SELECT uuid, filename, taken_at FROM visits JOIN photos USING (uuid) WHERE name = ?
             ORDER BY taken_at NULLS LAST""", (name,)).fetchall()
     ids, more, rows = {r[0] for r in rows}, len(rows) > MAX_ROWS, [r[1:] for r in rows[:MAX_ROWS]]
-    return {"kind": "gallery", "more": more, "items": [i for i in gallery(rows) if i["id"] in ids]}
+    return {"kind": "gallery", "more": more, "items": gallery(rows, ids)}
 
 
 def event_list(year, q):
     if not args.db.exists():
         return {"years": [], "events": []}
     with connect() as con:
-        return events.listing(events.load(con, EVENT_NAMES), int(year) if year.isdecimal() else None, q)
+        untimed, = con.execute("SELECT COUNT(*) FROM photos WHERE is_video = 0 AND taken_at IS NULL").fetchone()
+        return {**events.listing(events.load(con, EVENT_NAMES), int(year) if year.isdecimal() else None, q), "untimed": untimed}
 
 
 def find_event(event_id):
@@ -194,19 +287,66 @@ def find_event(event_id):
         return events.find(events.load(con, EVENT_NAMES), event_id)
 
 
+def copies_of(ids):
+    """這些照片的重複檔。名稱也記在它們上面，下次匯入換成留它們時才不會用到舊名稱。"""
+    ids = set(ids)
+    with connect() as con:
+        try:
+            return [u for u, kept in con.execute("SELECT uuid, kept FROM copies") if kept in ids]
+        except sqlite3.OperationalError:  # 舊版程式建的資料庫沒有這張表
+            return []
+
+
 def event_photos(event_id):
     """一個事件的全部照片，每筆的格式和 gallery() 相同。"""
     event = find_event(event_id)
     if not event:
         return None
-    items = []
-    with connect() as con:
-        for uuid in event["ids"]:
-            name, taken, region, city, place, video = con.execute(
-                "SELECT filename, taken_at, region, city, place_name, is_video FROM photos WHERE uuid = ?", (uuid,)).fetchone()
-            items.append({"id": uuid, "name": name, "taken": taken, "video": bool(video),
-                          "where": " ".join(x for x in (region, city) if x) + (f"（{place}）" if place else "")})
+    items = photos_where("taken_at IS NOT NULL", "taken_at, uuid", set(event["ids"]))["items"]
     return {"id": event["id"], "name": event["name"], "items": items}
+
+
+def tag_list():
+    """所有標籤和張數，還有改過名或刪除過的自動標籤。"""
+    if not args.db.exists():
+        return {"tags": [], "renames": []}
+    count = collections.Counter(t for names in tags_by_photo().values() for t in names)
+    with tags.store(TAGS) as mine:
+        renames = mine.execute("SELECT old, new FROM renames ORDER BY old").fetchall()
+    return {"tags": [{"name": n, "count": c} for n, c in sorted(count.items(), key=lambda x: (-x[1], x[0]))],
+            "renames": [{"old": o, "new": n} for o, n in renames]}
+
+
+def change_tags(action, body):
+    """貼、移除、改名、刪除標籤。內容不合規定時丟出 ValueError，訊息會顯示在畫面上。"""
+    with connect() as con, tags.store(TAGS) as mine:
+        if action in ("add", "remove"):
+            ids, names = list(dict.fromkeys(body["ids"])), tags.split(body["tags"])
+            known = {u for u, in con.execute("SELECT uuid FROM photos WHERE is_video = 0")}
+            before = tags.load(con, mine)
+            # 只記真的有改變的，否則移除本來就沒有的標籤，會讓它以後都不自動貼
+            changed = [(u, n) for u in ids if u in known for n in names if (n in before.get(u, ())) != (action == "add")]
+            tags.mark(mine, changed, action == "add")
+            return {"changed": len({u for u, _ in changed}), "tags": names}
+        have = {t for names in tags.load(con, mine).values() for t in names}
+        old = body["name"]
+        if action == "restore":
+            mine.execute("DELETE FROM renames WHERE old = ?", (old,))
+            return {"ok": True}
+        if old not in have:
+            raise ValueError(f"找不到標籤 #{old}，請重新整理")
+        if action == "delete":
+            tags.delete(mine, old)
+            return {"ok": True}
+        names = tags.split(body["new"])
+        if len(names) > 1:
+            raise ValueError("一次只能改成一個名稱")
+        if names[0] == old:
+            raise ValueError("名稱沒有變")
+        if names[0] in have and not body.get("merge"):
+            return {"merge": names[0]}
+        tags.rename(con, mine, old, names[0])
+        return {"ok": True, "name": names[0]}
 
 
 # 選資料夾的視窗要由本機程式開，瀏覽器為了安全不會把完整路徑告訴網頁
@@ -357,6 +497,10 @@ class Handler(BaseHTTPRequestHandler):
             if parts[:2] == ["api", "events"] and len(parts) == 3:
                 event = event_photos(parts[2])
                 return self.send(200, event) if event else self.send(404, {"error": "找不到這個事件"})
+            if url.path == "/api/tags":
+                return self.send(200, tag_list())
+            if url.path == "/api/untimed" and args.db.exists():
+                return self.send(200, photos_where("taken_at IS NULL", "path"))
             if url.path == "/api/status":
                 return self.send(200, status())
             if parts[0] == "thumb" and len(parts) == 2:
@@ -379,7 +523,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get_content_type() != "application/json":
             return self.send(404, {"error": "找不到"})
         try:
-            body = json.loads(self.rfile.read(min(int(self.headers["Content-Length"]), 10000)))
+            body = json.loads(self.rfile.read(min(int(self.headers["Content-Length"]), 1000000)))
             if self.path == "/api/pick":
                 return self.send(200, pick_folder())
             if self.path == "/api/import/cancel":
@@ -395,8 +539,13 @@ class Handler(BaseHTTPRequestHandler):
                 event = find_event(parts[2])
                 if not event:
                     return self.send(404, {"error": "找不到這個事件"})
-                events.rename(EVENT_NAMES, event["ids"], name)
+                events.rename(EVENT_NAMES, event["ids"] + copies_of(event["ids"]), name)
                 return self.send(200, {"name": name})
+            if parts[:2] == ["api", "tags"] and len(parts) == 3 and parts[2] in ("add", "remove", "rename", "delete", "restore"):
+                try:
+                    return self.send(200, change_tags(parts[2], body))
+                except ValueError as e:
+                    return self.send(200, {"error": str(e)})
             if self.path != "/api/ask":
                 return self.send(404, {"error": "找不到"})
             question = body["question"].strip()

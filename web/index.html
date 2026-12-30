@@ -105,12 +105,17 @@ dialog img,dialog video{display:block;max-width:100%;max-height:80vh;margin:auto
 #v-events .bar{margin:0 0 16px;justify-content:flex-start}#years{display:flex;flex-wrap:wrap;gap:8px}#years .on{border-color:var(--primary);color:var(--primary)}
 #v-events .grid b,#result .grid b{display:block;font-size:14px;line-height:22px;font-weight:600;overflow-wrap:anywhere}
 .rename{max-width:480px;margin:0 0 16px}
+.grid .t{color:var(--primary);overflow-wrap:anywhere}.grid .t:empty{display:none}
+.grid.picking .pic{outline:2px solid transparent;outline-offset:2px}.grid.picking [aria-pressed=true] .pic{outline-color:var(--primary)}.grid.picking button:disabled{opacity:.4;cursor:not-allowed}
+.tools{margin-top:16px}.tools .alert{margin-top:8px}#taglist .n{white-space:nowrap}.tools .row,.chips{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.tools .row+*{margin-top:8px}.tools input{flex:1 1 220px;max-width:360px}
+#vtags{margin-top:16px}#vtags form{flex:0 1 280px}#vtags .alert,#taglist .alert{margin-top:8px}
+#taglist td{padding:8px 16px}#taglist td.act{text-align:right;white-space:nowrap}#taglist td.act button+button{margin-left:8px}#taglist form{max-width:480px}#taglist h2{margin:24px 0 8px;font-size:16px;line-height:24px;font-weight:600}
 </style>
 </head>
 <body>
 <main>
 <header><h1>查照片</h1><button class="plain" id="open">選擇照片資料夾</button><div id="status" role="status">連線中</div></header>
-<div id="tabs" role="tablist"><button role="tab" id="t-ask" aria-controls="v-ask" aria-selected="true">提問</button><button role="tab" id="t-events" aria-controls="v-events" aria-selected="false">事件</button><button role="tab" id="t-map" aria-controls="v-map" aria-selected="false">台灣地圖</button></div>
+<div id="tabs" role="tablist"><button role="tab" id="t-ask" aria-controls="v-ask" aria-selected="true">提問</button><button role="tab" id="t-events" aria-controls="v-events" aria-selected="false">事件</button><button role="tab" id="t-tags" aria-controls="v-tags" aria-selected="false">標籤</button><button role="tab" id="t-map" aria-controls="v-map" aria-selected="false">台灣地圖</button></div>
 <div id="v-ask" role="tabpanel" aria-labelledby="t-ask">
 <div class="card">
 <form id="form"><input id="q" aria-label="問題" placeholder="例如：在日月潭拍了幾張照片" maxlength="200" autocomplete="off" autofocus><button class="main" id="go">查詢</button></form>
@@ -121,6 +126,9 @@ dialog img,dialog video{display:block;max-width:100%;max-height:80vh;margin:auto
 <div id="v-events" role="tabpanel" aria-labelledby="t-events" hidden>
 <section class="card" id="events" aria-live="polite"></section>
 </div>
+<div id="v-tags" role="tabpanel" aria-labelledby="t-tags" hidden>
+<section class="card" id="taglist" aria-live="polite"></section>
+</div>
 <div id="v-map" role="tabpanel" aria-labelledby="t-map" hidden>
 <div class="card" id="maparea"><div id="mapbox"><svg id="map" role="img" aria-label="台灣縣市地圖，標出去過的景點，右邊清單有相同內容"></svg>
 <div id="zoom"><button class="plain" id="zin" aria-label="放大">＋</button><button class="plain" id="zout" aria-label="縮小">－</button><button class="plain" id="zall">全台</button></div><div id="tip" hidden></div></div>
@@ -128,7 +136,7 @@ dialog img,dialog video{display:block;max-width:100%;max-height:80vh;margin:auto
 <section class="card" id="placeresult" aria-live="polite"></section>
 </div>
 </main>
-<dialog id="view"><div id="media"></div><div class="bar"><span id="cap"></span><button class="plain" id="close">關閉</button></div></dialog>
+<dialog id="view"><div id="media"></div><div id="vtags"></div><div class="bar"><span id="cap"></span><button class="plain" id="close">關閉</button></div></dialog>
 <dialog id="folder"><h2>選擇照片資料夾</h2><p class="note" style="margin:0">會讀取裡面所有照片的時間和地點，包含子資料夾。照片不會被修改，也不會離開這台電腦。</p>
 <ul id="folders"></ul><button class="plain" id="pick">選擇資料夾</button>
 <label for="path">或貼上路徑</label><div class="row"><input id="path" autocomplete="off"><button class="plain" id="add">加入</button></div>
@@ -165,31 +173,136 @@ function show(item) {
   if (item.video) { m = el("video"); m.controls = true; m.src = "/video/" + item.id; m.onerror = () => $("media").replaceChildren(alertBox("error", "瀏覽器無法播放這個影片格式，請用檔案總管開啟 " + item.name)); }
   else { m = el("img"); m.src = "/thumb/" + item.id + "?size=large"; m.alt = item.name; }
   $("media").replaceChildren(m);
+  viewTags(item);
   $("cap").textContent = [item.taken, item.where, item.name].filter(Boolean).join("｜");
   $("view").showModal();
 }
 $("close").onclick = () => $("view").close();
 $("view").onclose = () => $("media").replaceChildren();
 
+// 標籤
+const hash = names => names.map(x => "#" + x).join(" ");
+// 貼上或移除，成功後把畫面上這幾張的標籤一起更新。回傳 {changed, tags} 或 {error}
+async function setTags(action, items, text) {
+  let r;
+  try { r = await post("/api/tags/" + action, {ids: items.map(x => x.id), tags: text}); } catch { return {error: "連不到網頁服務，請重新啟動 app.py"}; }
+  if (!r.error) for (const x of items) { const rest = x.tags.filter(t => !r.tags.includes(t)); x.tags = action === "add" ? [...rest, ...r.tags].sort() : rest; x.redraw?.(); }
+  return r;
+}
+function viewTags(item) {
+  const box = $("vtags");
+  if (item.video) return box.replaceChildren();
+  const change = async (action, text) => { const r = await setTags(action, [item], text); viewTags(item); if (r.error) box.append(alertBox("error", r.error)); };
+  const chips = el("div", "chips"), f = el("form"), i = el("input");
+  for (const t of item.tags) { const b = button("#" + t + " ×", () => change("remove", t), "plain small"); b.setAttribute("aria-label", "移除標籤 " + t); chips.append(b); }
+  i.placeholder = "#慶生 #家人"; i.setAttribute("aria-label", "要加的標籤");
+  f.append(i, el("button", "plain", "加標籤")); f.onsubmit = e => { e.preventDefault(); if (i.value.trim()) change("add", i.value); };
+  chips.append(f); box.replaceChildren(chips);
+}
+// 照片列表上方的「選取照片」。all 是一開始就全選
+function picker(items, ul, all) {
+  const box = el("div", "tools"), photos = items.filter(x => !x.video), picked = new Set();
+  const close = () => { picking = null; picked.clear(); ul.classList.remove("picking"); for (const x of items) { x.button.disabled = false; x.button.removeAttribute("aria-pressed"); } box.replaceChildren(button("選取照片來貼標籤", () => open(false))); };
+  let picking = null;
+  const open = every => {
+    const count = el("span"), i = el("input"), say = el("div"), known = el("div", "chips");
+    const update = () => { count.textContent = `已選 ${picked.size.toLocaleString()} 張`; for (const x of photos) x.button.setAttribute("aria-pressed", picked.has(x)); for (const b of [put, drop]) b.disabled = !picked.size; };
+    const run = async action => {
+      if (!i.value.trim()) return i.focus();
+      put.disabled = drop.disabled = true;
+      const n = picked.size, r = await setTags(action, [...picked], i.value);
+      update();
+      const same = n - r.changed, done = action === "add" ? "貼上" : "移除";
+      say.replaceChildren(r.error ? alertBox("error", r.error) : alertBox("success", `${done} ${hash(r.tags)}：${r.changed.toLocaleString()} 張${same ? `，另外 ${same.toLocaleString()} 張${action === "add" ? "原本就有" : "原本就沒有"}` : ""}`));
+    };
+    const put = button("貼上標籤", () => run("add"), "main"), drop = button("移除標籤", () => run("remove"));
+    i.placeholder = "#慶生 #家人"; i.setAttribute("aria-label", "標籤");
+    i.onkeydown = e => { if (e.key === "Enter" && !e.isComposing && !put.disabled) run("add"); };
+    const top = el("div", "row"), low = el("div", "row");
+    top.append(count, button("全選", () => { photos.forEach(x => picked.add(x)); update(); }), button("全不選", () => { picked.clear(); update(); }), button("結束選取", close));
+    low.append(i, put, drop);
+    box.replaceChildren(top, low, known, say);
+    ul.classList.add("picking");
+    for (const x of items) x.button.disabled = x.video;
+    if (every) photos.forEach(x => picked.add(x));
+    picking = x => { picked.has(x) ? picked.delete(x) : picked.add(x); update(); };
+    update(); i.focus();
+    fetch("/api/tags").then(r => r.json()).then(r => known.append(...r.tags.slice(0, 20).map(t => button("#" + t.name, () => { i.value = (i.value.trim() + " #" + t.name).trim(); i.focus(); }, "plain small")))).catch(() => {});
+  };
+  close();
+  return {box, open, click: x => picking ? picking(x) : show(x)};
+}
+async function loadTags() {
+  const box = $("taglist");
+  let r;
+  try { r = await (await fetch("/api/tags")).json(); } catch { return box.replaceChildren(alertBox("error", "連不到網頁服務，請重新啟動 app.py")); }
+  const act = async (action, body, say) => {
+    let a;
+    try { a = await post("/api/tags/" + action, body); } catch { a = {error: "連不到網頁服務，請重新啟動 app.py"}; }
+    if (a.error) return say.replaceChildren(alertBox("error", a.error));
+    if (a.merge) return say.replaceChildren(alertBox("warning", `已經有 #${a.merge}，要合併嗎？`, "合併後不能再分開。"), button("合併", () => act(action, {...body, merge: true}, say), "main"), " ", button("取消", loadTags));
+    loadTags();
+  };
+  const out = [];
+  if (r.tags.length) {
+    const t = el("table"), w = el("div", "tw");
+    w.style.marginTop = 0;
+    for (const x of r.tags) {
+      const tr = el("tr"), name = el("td"), acts = el("td", "act"), say = el("div");
+      const normal = () => { name.replaceChildren(button("#" + x.name, () => { tab("ask"); $("q").value = "#" + x.name; search("#" + x.name); }, "plain small")); acts.replaceChildren(button("改名", edit, "plain small"), button("刪除", remove, "plain small")); };
+      const edit = () => {
+        const f = el("form"), i = el("input");
+        i.value = x.name; i.setAttribute("aria-label", "新的標籤名稱");
+        f.append(i, el("button", "main", "儲存"), button("取消", loadTags));
+        f.onsubmit = e => { e.preventDefault(); act("rename", {name: x.name, new: i.value}, say); };
+        name.replaceChildren(f, say); acts.replaceChildren(); i.select();
+      };
+      const remove = () => { name.replaceChildren(alertBox("warning", `刪除 #${x.name}？有 ${x.count.toLocaleString()} 張照片會少掉這個標籤`, "照片不會刪除。之後匯入也不會再自動貼這個標籤。"), say); acts.replaceChildren(button("刪除標籤", () => act("delete", {name: x.name}, say), "main"), button("取消", loadTags)); };
+      normal(); tr.append(name, el("td", "n", x.count.toLocaleString() + " 張"), acts); t.append(tr);
+    }
+    w.append(t); out.push(w);
+  } else out.push(alertBox("info", "還沒有標籤", "到「事件」點開一個事件，按「整個事件貼標籤」，或在照片列表按「選取照片來貼標籤」。"));
+  if (r.renames.length) {
+    out.push(el("h2", "", "匯入時自動貼的標籤，你改過的"));
+    for (const x of r.renames) {
+      const row = el("div", "chips"), say = el("div");
+      row.append(x.new ? `#${x.old} 改貼成 #${x.new}` : `#${x.old} 不再自動貼`, button("恢復原本的", () => act("restore", {name: x.old}, say), "plain small"));
+      out.push(row, say);
+    }
+  }
+  box.replaceChildren(...out);
+}
+
 function render(question, r, box = $("result")) {
   const out = [el("p", "q", question)];
+  let tools;
+  if (r.tags && r.rest) out.push(el("p", "note", `只看有 ${hash(r.tags)} 的照片，再回答「${r.rest}」`));
+  if (r.hours) out.push(el("p", "note", `只看${r.hours}拍的，再執行下面的 SQL`));
   if (r.kind === "number") {
     const p = el("p", "number", typeof r.value === "number" ? r.value.toLocaleString() : r.value ?? "沒有資料");
     if (r.unit) p.append(el("small", "", r.unit));
     out.push(p);
+    if (r.more && r.items) out.push(el("p", "note", `下面只列出最早的 ${r.items.length} 筆`));
   } else if (r.kind === "gallery") {
     out.push(el("p", "msg", r.items.length ? `共 ${r.items.length}${r.more ? " 筆以上，只顯示前面的" : " 筆"}` : "沒有符合的照片或影片"));
+  }
+  if (r.kind === "gallery" || (r.kind === "number" && r.items?.length)) {
     const ul = el("ul", "grid");
     for (const item of r.items) {
-      const li = el("li"), b = el("button");
+      const li = el("li"), b = el("button"), t = el("span", "t");
+      item.button = b; item.redraw = () => t.textContent = hash(item.tags); item.redraw();
       let pic;
       if (item.video) pic = el("div", "pic", "▶ 影片");
       else { pic = el("img", "pic"); pic.loading = "lazy"; pic.alt = ""; pic.src = "/thumb/" + item.id; pic.onerror = () => pic.replaceWith(el("div", "pic", "無法預覽")); }
-      b.append(pic, el("span", "", item.taken), el("span", "w", item.where || "沒有地點"));
-      b.onclick = () => show(item);
+      b.append(pic, el("span", "", item.taken), el("span", "w", item.where || "沒有地點"), t);
+      b.onclick = () => tools.click(item);
       li.append(b); ul.append(li);
     }
+    tools = picker(r.items, ul);
+    if (r.items.some(x => !x.video)) out.push(tools.box);
     out.push(ul);
+  } else if (r.kind === "number") {
+    // 數字已經放上去了
   } else if (r.kind === "table") {
     if (!r.rows.length) out.push(el("p", "msg", "沒有符合的資料"));
     else {
@@ -205,7 +318,9 @@ function render(question, r, box = $("result")) {
       if (r.more) out.push(el("p", "note", "結果太多，只顯示前 500 筆"));
     }
   } else if (r.kind === "unsupported") {
-    out.push(alertBox("info", "這個問題查不到", r.reason || "資料庫只有拍攝時間、地點、照片或影片，沒有畫面內容、人物和相機參數。"));
+    out.push(alertBox("info", "這個問題查不到", r.reason || "資料庫只有拍攝時間、地點、照片或影片，沒有畫面內容、人物和相機參數。貼過標籤的照片可以用 # 查，例如「#家人」。"));
+  } else if (r.kind === "notag") {
+    out.push(alertBox("info", r.missing.length ? `沒有 ${hash(r.missing)} 這個標籤` : "請在 # 後面輸入標籤名稱", r.known.length ? "現有的標籤：" + hash(r.known) : "還沒有任何標籤。到「事件」點開一個事件，就能貼標籤。"));
   } else if (r.kind === "check") {
     out.push(alertBox("warning", "這次的答案不可靠", `${r.error}請到「台灣地圖」點「${r.place}」看照片，或換個說法再問一次。`));
   } else if (r.kind === "empty") {
@@ -223,6 +338,7 @@ function render(question, r, box = $("result")) {
     out.push(d);
   }
   box.replaceChildren(...out);
+  return tools;
 }
 
 async function ask(question) {
@@ -249,6 +365,7 @@ async function search(text) {
   if (!text) return;
   const y = text.replace(/\s/g, "").match(/^(\d{4})年?的?回顧$/);
   if (y) return review(text, +y[1]);
+  if (/[#＃]/.test(text)) return ask(text);
   let events = [];
   try { events = (await (await fetch("/api/events?q=" + encodeURIComponent(text))).json()).events; } catch {}
   if (!events.length) return ask(text);
@@ -259,11 +376,12 @@ $("form").onsubmit = e => { e.preventDefault(); search($("q").value); };
 
 // 分頁
 function tab(name) {
-  for (const t of ["ask", "events", "map"]) { $("v-" + t).hidden = t !== name; $("t-" + t).setAttribute("aria-selected", t === name); }
+  for (const t of ["ask", "events", "tags", "map"]) { $("v-" + t).hidden = t !== name; $("t-" + t).setAttribute("aria-selected", t === name); }
   if (name === "map") loadMap();
 }
 $("t-ask").onclick = () => tab("ask");
 $("t-map").onclick = () => tab("map");
+$("t-tags").onclick = () => { tab("tags"); loadTags(); };
 $("t-events").onclick = () => { tab("events"); loadEvents(); };
 
 // 事件相簿
@@ -289,13 +407,21 @@ async function loadEvents() {
   const years = el("div"); years.id = "years";
   for (const y of r.years) years.append(button(y + " 年", () => { year = y; loadEvents(); }, "plain" + (y === year ? " on" : "")));
   $("events").replaceChildren(years, el("p", "note", `${r.events.length} 個事件。另外 ${r.scattered} 張零星照片沒有列為事件，可以用「提問」查。`), covers(r.events));
+  if (r.untimed) { const b = button(`沒有拍攝時間的照片（${r.untimed.toLocaleString()} 張）`, openUntimed); b.style.marginTop = "16px"; $("events").append(b); }
+}
+async function openUntimed() {
+  let r;
+  try { r = await (await fetch("/api/untimed")).json(); } catch { return $("events").replaceChildren(alertBox("error", "連不到網頁服務，請重新啟動 app.py")); }
+  render("沒有拍攝時間的照片", r, $("events"));
+  const bar = el("div", "bar"); bar.append(button("返回事件", loadEvents));
+  $("events").prepend(bar); scrollTo(0, 0);
 }
 async function openEvent(id) {
   let e;
   try { const res = await fetch("/api/events/" + id); if (!res.ok) return loadEvents(); e = await res.json(); } catch { return $("events").replaceChildren(alertBox("error", "連不到網頁服務，請重新啟動 app.py")); }
   const show = () => {
-    render(e.name, {kind: "gallery", items: e.items}, $("events"));
-    const bar = el("div", "bar"); bar.append(button("返回事件", loadEvents), button("改名", edit));
+    const tools = render(e.name, {kind: "gallery", items: e.items}, $("events"));
+    const bar = el("div", "bar"); bar.append(button("返回事件", loadEvents), button("改名", edit), button("整個事件貼標籤", () => tools.open(true)));
     $("events").prepend(bar);
   };
   const edit = () => {
@@ -496,7 +622,7 @@ function watch(s) {
     timer = setTimeout(async () => { try { watch(await (await fetch("/api/import")).json()); } catch { watch({error: "連不到網頁服務，請重新啟動"}); } }, 700);
   } else {
     say(s.state === "done" ? "匯入完成。" + s.message : s.message, {done: "success", error: "error"}[s.state] || "info");
-    if (s.state === "done") { stale = true; chosen = ""; $("placeresult").replaceChildren(); $("result").replaceChildren(); status(); if (!$("v-map").hidden) loadMap(); }
+    if (s.state === "done") { stale = true; chosen = ""; $("placeresult").replaceChildren(); $("result").replaceChildren(); status(); if (!$("v-map").hidden) loadMap(); if (!$("v-tags").hidden) loadTags(); if (!$("v-events").hidden) loadEvents(); }
   }
 }
 $("open").onclick = openFolder;
