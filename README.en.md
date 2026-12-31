@@ -12,7 +12,7 @@ Photo times and locations are stored in a local SQLite database, a small classif
 
 - Early version. The interface is in Traditional Chinese and place names cover Taiwan only.
 - The model file is a separate download of about 2.1 GB from [Hugging Face](https://huggingface.co/tototal999/photo-sql-v5-gguf). It is optional. Without it, the app answers common questions only and shows 「無法判斷」 (cannot tell) for the rest.
-- There are no automated tests yet.
+- Automated tests cover only some questions (`python tests/test_questions.py`). The to-do list is in [plan.md](plan.md) (Chinese).
 
 ## Features
 

@@ -15,7 +15,7 @@
 - 早期版本，介面與說明為繁體中文，地名只涵蓋台灣。
 - 不放模型檔也能提問，這是基本版，只回答常見問法，其他顯示「無法判斷」。
 - 模型檔要另外從 [Hugging Face](https://huggingface.co/tototal999/photo-sql-v5-gguf) 下載，約 2.1 GB。放進 `models/` 就會自動啟用。
-- 還沒有自動化測試，程式改動要手動驗證。
+- 自動化測試只涵蓋一部分問句（`python tests/test_questions.py`），其他改動要手動驗證。待辦事項在 [plan.md](plan.md)。
 
 ## 功能
 
