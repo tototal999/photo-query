@@ -243,17 +243,27 @@ def inherit(con, sources):
 LIST_ALL = re.compile(r"(?:請|幫我|給我|列出|顯示|找出|找|看|所有|全部|有哪些|哪些|的|有|照片|相片|\s|[，,。？?！!])*")
 
 
-def parse(question, known):
+# 標籤後面沒有空格時，接著是這些字才拆開。「#家人們」不拆，會回答沒有這個標籤
+ASK_START = re.compile(r"[\d的在到去拍有最哪每各]|[今去前昨]年|大前年|[今昨前]天|昨日|今日|大前天|上上?個?月|這個月|本月|上週|這週|本週|週[一二三四五六日末]|星期|平日|假日"
+                       r"|凌晨|早上|上午|中午|下午|傍晚|晚上|半夜|[一二三四五六七八九十]+[月年]|多少|幾|從|自從|近|過去|所有|全部|列出|照片|相片|影片|沒有")
+# 句子裡有這些字就是在問問題，不是要列出照片。「最近幾個月」只是時間
+ASKS = re.compile(r"多少|哪(?!些$)|什麼|何時|(?<!最近)(?<!過去)幾[個次]")
+
+
+def parse(question, known, places=None):
     """把「#家人 去年拍了幾張」拆成 (標籤, 剩下的問句)。剩下空字串代表列出全部。
 
-    「#家人去年拍了幾張」沒有空格時，用已經有的標籤去對，取最長的。
+    「#家人去年拍了幾張」沒有空格時，用已經有的標籤去對，取最長的。places 是比對地名的規則，「#家人台南」才拆得開。
     """
     names = []
+
+    def starts(text):
+        return ASK_START.match(text) or (places and places.match(text))
 
     def take(m):
         word = m[1]
         if word not in known:
-            word = max((k for k in known if word.startswith(k)), key=len, default=word)
+            word = max((k for k in known if word.startswith(k) and starts(word[len(k):])), key=len, default=word)
         names.append(word)
         return " " + m[1][len(word):]
 
@@ -262,5 +272,11 @@ def parse(question, known):
     if LIST_ALL.fullmatch(rest):
         rest = ""
     elif not re.search("[張支部]|照片|相片|影片", rest):
-        rest = f"列出{rest}的照片"
+        rest = rest.rstrip("。？?！! ")
+        if re.search("(?:多少|幾|最[多少高])$", rest):
+            rest += "照片"
+        elif re.search("最[早晚新舊後].*什麼時候$", rest):
+            rest += "的照片"
+        elif not ASKS.search(rest):
+            rest = f"列出{rest}的照片"
     return list(dict.fromkeys(names)), rest

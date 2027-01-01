@@ -82,6 +82,7 @@ TIMES = [
     (Y4 + r"[/-](1[0-2]|0?[1-9])(?![\d/-])", lambda m: f"{MONTH} = '{m[1]}-{int(m[2]):02d}'"),
     (Y4 + r"(?:年(?:一整年|整年)?|那年|那一年|(?![\d年]))", lambda m: f"{YEAR} = '{m[1]}'"),
     ("(大前年|今年|去年|前年)的?" + M, lambda m: f"{MONTH} = {year_ago(AGO[m[1]])} || '-{number(m[2]):02d}'"),
+    ("(?:自從|從)?(大前年|去年|前年)(?:開始|起)?(?:一直)?(?:以來|到現在|到目前為止|到目前|至今(?!年))", lambda m: f"{YEAR} >= {year_ago(AGO[m[1]])}"),
     ("(大前年|今年|去年|前年)(?:一整年|整年|以來|到現在|到目前為止|到目前|至今)?", lambda m: f"{YEAR} = {year_ago(AGO[m[1]])}"),
     ("上上個?月", lambda m: f"{MONTH} = strftime('%Y-%m', 'now', 'localtime', 'start of month', '-2 month')"),
     ("上個?月", lambda m: f"{MONTH} = strftime('%Y-%m', 'now', 'localtime', 'start of month', '-1 month')"),

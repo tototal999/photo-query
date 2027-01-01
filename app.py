@@ -172,6 +172,17 @@ def taken_between(first, last, ids):
     return found if ids is None else found & ids
 
 
+TIME_RANK = re.compile(r"\bGROUP BY (\w+\([^()]*\)|\w+)(?=\s+ORDER BY\b[^;]*\bLIMIT\b)", re.I)
+
+
+def rank_dated(sql):
+    """問哪一年、哪個月或哪一天最多時，沒有拍攝時間的照片不參加排名，否則會答出空白。"""
+    m = TIME_RANK.search(sql)
+    if not m or not ("taken_at" in m[1] or re.search(rf"\btaken_at\) AS {re.escape(m[1])}\b", sql, re.I)):
+        return sql
+    return f"{sql[:m.end()]} HAVING {m[1]} IS NOT NULL{sql[m.end():]}"
+
+
 def missed_shifen(question, sql):
     """問的是「十分」這個地方，SQL 卻沒有用它當條件。"""
     if "UNSUPPORTED" in sql:
@@ -191,7 +202,7 @@ def answer_tags(question):
     """先用標籤篩出照片，剩下的問句再照原本的流程回答。"""
     tagged = tags_by_photo()
     known = {t for names in tagged.values() for t in names}
-    names, rest = tags.parse(question, known)
+    names, rest = tags.parse(question, known, router(args.db.stat().st_mtime_ns).place_re)
     missing = [n for n in names if n not in known]
     if missing or not names:
         return {"kind": "notag", "missing": missing, "known": sorted(known)}
@@ -228,6 +239,7 @@ def answer_question(question, ids=None):
             return {**out, "kind": "error", "sql": text, "error": "模型沒有產生 SQL"}
     # SQLite 由早到晚排序時，沒有時間的會排最前面，改成排最後，否則「最早的照片」會答錯
     sql = re.sub(r"ORDER BY taken_at(?: ASC)?(?=\s*(?:LIMIT\b|;|$))", "ORDER BY taken_at NULLS LAST", sql)
+    sql = rank_dated(sql)
     out["sql"] = sql
     try:
         cols, rows = query(sql, ids)
