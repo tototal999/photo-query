@@ -1,4 +1,4 @@
-"""問句的測試：沒有拍攝時間的照片、「去年到現在」、標籤加問句。
+"""問句的測試：沒有拍攝時間的照片、「去年到現在」、標籤加問句、排除標籤。
 
 用法：python tests/test_questions.py [程式資料夾]
 用假資料，不需要模型檔。假的模型照 v5 模型實際產生過的 SQL 回答，問到沒錄過的問句會列為 FAIL。
@@ -36,6 +36,8 @@ for year, n in ((Y - 3, 1), (Y - 2, 2), (Y - 1, 4), (Y, 3)):
 rows += [(f"none-{i}", f"none{i}.jpg", None, None, None, None, None, None, None, 0) for i in range(9)]
 # #家人：前年 2 張、去年 1 張、沒有時間的 3 張
 FAMILY = [f"{Y - 2}-0", f"{Y - 2}-1", f"{Y - 1}-0", "none-0", "none-1", "none-2"]
+# #截圖：去年 3 張，其中 1 張也是 #家人；今年 1 張
+SHOTS = [f"{Y - 1}-0", f"{Y - 1}-1", f"{Y - 1}-2", f"{Y}-0"]
 con = sqlite3.connect(DB)
 with con:
     con.execute("""CREATE TABLE photos (uuid TEXT PRIMARY KEY, filename TEXT, taken_at TEXT, country TEXT, region TEXT,
@@ -45,6 +47,9 @@ with con:
     con.executemany("INSERT INTO files VALUES (?,?)", [(r[0], "/" + r[1]) for r in rows])
     con.execute("CREATE TABLE auto_tags (uuid TEXT, tag TEXT, PRIMARY KEY (uuid, tag))")
     con.executemany("INSERT INTO auto_tags VALUES (?, '家人')", [(u,) for u in FAMILY])
+    con.executemany("INSERT INTO auto_tags VALUES (?, '截圖')", [(u,) for u in SHOTS])
+    con.execute("INSERT INTO photos VALUES ('video', 'v.mov', ?, '台灣', '台南市', '安平區', NULL, 23.0, 120.16, 1)", (f"{Y - 1}-01-01 00:09:00",))
+    con.execute("INSERT INTO files VALUES ('video', '/v.mov')")
 con.close()
 app.TAGS = Path(TMP.name) / "tags.db"
 
@@ -110,6 +115,23 @@ for q in ("#家人們", "#家人們 去年拍了幾張", "#家人們去年拍了
     qa(f"{q}：說沒有這個標籤", "notag", r["kind"])
 use_model = True
 qa("模型：#家人 去年去過哪些地方？", [("台南市", 1)], table("#家人 去年去過哪些地方？"))
+
+use_model = False
+
+print("== 4. 排除標籤")
+for q, n in (("去年拍了幾張 -#截圖", 1), ("去年拍了幾張 不要 #截圖", 1), ("去年拍了幾張 不要#截圖", 1), ("去年拍了幾張-#截圖", 1), ("去年拍了幾張 －＃截圖", 1),
+             ("去年拍了幾張 - #截圖", 1), ("去年拍了幾張 -#截圖？", 1), ("去年拍了幾張？ 不要 #截圖", 1), ("-#截圖 去年拍了幾張", 1), ("不要 #截圖 去年拍了幾張", 1),
+             ("不要#截圖去年拍了幾張", 1), ("去年拍了多少 -#截圖", 1), ("去年到現在拍了幾張 -#截圖", 3), ("凌晨拍了幾張 -#截圖", 6), ("去年拍了幾張 -#截圖 -#家人", 1),
+             ("#家人 拍了幾張 -#截圖", 5), ("#家人 去年拍了幾張 -#截圖", 0), ("#家人-#截圖 前年拍了幾張", 2), ("#家人不要#截圖 前年拍了幾張", 2), ("#截圖 去年拍了幾張 -#家人", 2)):
+    qa(q, n, value(q))
+qa("#截圖 哪一年最多 -#家人", [(str(Y - 1), 2)], table("#截圖 哪一年最多 -#家人"))
+for q, n in (("-#截圖", 15), ("不要 #截圖", 15), ("不要 #截圖 的照片", 15), ("去年 -#截圖", 1), ("#家人 -#截圖", 5), ("#家人 -#家人", 0)):
+    qa(f"{q}：列出照片，不含影片", ("gallery", n), (lambda r: (r["kind"], len(r.get("items", []))))(app.answer(q)))
+r = app.answer("#家人 去年拍了幾張 -#截圖")
+qa("回答會交代篩了哪些標籤", (["家人"], ["截圖"], "去年拍了幾張"), (r.get("tags"), r.get("without"), r.get("rest")))
+r = app.answer("去年拍了幾張 -#截途")
+qa("排除的標籤打錯字：說沒有這個標籤，不當成沒有要排除", ("notag", ["截途"]), (r["kind"], r.get("missing")))
+qa("去年拍了幾支影片 -#截圖：影片沒有標籤", "unsupported", value("去年拍了幾支影片 -#截圖"))
 
 print(f"共 {total} 項，FAIL {fails} 項")
 TMP.cleanup()

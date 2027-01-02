@@ -202,16 +202,19 @@ def answer_tags(question):
     """先用標籤篩出照片，剩下的問句再照原本的流程回答。"""
     tagged = tags_by_photo()
     known = {t for names in tagged.values() for t in names}
-    names, rest = tags.parse(question, known, router(args.db.stat().st_mtime_ns).place_re)
-    missing = [n for n in names if n not in known]
-    if missing or not names:
+    names, without, rest = tags.parse(question, known, router(args.db.stat().st_mtime_ns).place_re)
+    missing = [n for n in names + without if n not in known]
+    if missing or not names + without:
         return {"kind": "notag", "missing": missing, "known": sorted(known)}
-    ids = {u for u, have in tagged.items() if have.issuperset(names)}
+    with connect() as con:  # 只有排除時，沒貼過標籤的照片也要算
+        photos = [u for u, in con.execute("SELECT uuid FROM photos WHERE is_video = 0")]
+    ids = {u for u in photos if tagged.get(u, set()).issuperset(names) and tagged.get(u, set()).isdisjoint(without)}
+    used = {"tags": names, "without": without}
     if not rest:
-        return {**photos_where("1", "taken_at NULLS LAST, path", ids), "tags": names}
+        return {**photos_where("1", "taken_at NULLS LAST, path", ids), **used}
     if "影片" in rest:
-        return {"kind": "unsupported", "reason": "標籤只貼在照片上，影片沒有標籤。", "tags": names}
-    return {**answer_question(rest, ids), "tags": names, "rest": rest}
+        return {"kind": "unsupported", "reason": "標籤只貼在照片上，影片沒有標籤。", **used}
+    return {**answer_question(rest, ids), **used, "rest": rest}
 
 
 def answer_question(question, ids=None):

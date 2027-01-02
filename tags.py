@@ -249,25 +249,28 @@ ASK_START = re.compile(r"[\d的在到去拍有最哪每各]|[今去前昨]年|�
 # 句子裡有這些字就是在問問題，不是要列出照片。「最近幾個月」只是時間
 ASKS = re.compile(r"多少|哪(?!些$)|什麼|何時|(?<!最近)(?<!過去)幾[個次]")
 
+NOT = r"(?:[-－]|不要)\s*(?=[#＃])"  # 寫在標籤前面，代表排除這個標籤
+TAG = re.compile(rf"({NOT})?[#＃]((?:(?!{NOT})[^\s#＃、,，。？?！!])+)")
+
 
 def parse(question, known, places=None):
-    """把「#家人 去年拍了幾張」拆成 (標籤, 剩下的問句)。剩下空字串代表列出全部。
+    """把「#家人 去年拍了幾張 -#截圖」拆成 (要有的標籤, 要排除的標籤, 剩下的問句)。剩下空字串代表列出全部。
 
     「#家人去年拍了幾張」沒有空格時，用已經有的標籤去對，取最長的。places 是比對地名的規則，「#家人台南」才拆得開。
     """
-    names = []
+    names, without = [], []
 
     def starts(text):
         return ASK_START.match(text) or (places and places.match(text))
 
     def take(m):
-        word = m[1]
+        word = m[2]
         if word not in known:
             word = max((k for k in known if word.startswith(k) and starts(word[len(k):])), key=len, default=word)
-        names.append(word)
-        return " " + m[1][len(word):]
+        (without if m[1] else names).append(word)
+        return " " + m[2][len(word):]
 
-    rest = re.sub(r"[#＃]([^\s#＃、,，。？?！!]+)", take, question)
+    rest = TAG.sub(take, question)
     rest = re.sub(r"\s+", " ", re.sub(r"[#＃]", " ", rest)).strip(" 、,，")
     if LIST_ALL.fullmatch(rest):
         rest = ""
@@ -279,4 +282,4 @@ def parse(question, known, places=None):
             rest += "的照片"
         elif not ASKS.search(rest):
             rest = f"列出{rest}的照片"
-    return list(dict.fromkeys(names)), rest
+    return list(dict.fromkeys(names)), list(dict.fromkeys(without)), rest

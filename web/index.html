@@ -276,7 +276,8 @@ async function loadTags() {
 function render(question, r, box = $("result")) {
   const out = [el("p", "q", question)];
   let tools;
-  if (r.tags && r.rest) out.push(el("p", "note", `只看有 ${hash(r.tags)} 的照片，再回答「${r.rest}」`));
+  const only = [r.tags?.length && `有 ${hash(r.tags)}`, r.without?.length && `沒有 ${hash(r.without)}`].filter(Boolean).join("、");
+  if (only && (r.rest || r.without.length)) out.push(el("p", "note", `只看${only} 的照片${r.rest ? `，再回答「${r.rest}」` : ""}`));
   if (r.hours) out.push(el("p", "note", `只看${r.hours}拍的，再執行下面的 SQL`));
   if (r.kind === "number") {
     const p = el("p", "number", typeof r.value === "number" ? r.value.toLocaleString() : r.value ?? "沒有資料");
