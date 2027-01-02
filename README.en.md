@@ -53,6 +53,10 @@ python3 -m venv .venv-mac
 
 See the [Chinese README](README.md) for Windows.
 
+## Rust version (trial)
+
+`rust/` is a port of the same program. It compiles to a single executable that runs without Python and gives the same answers as the Python version. You have to build it yourself. It has been tried on Windows, and there is no Mac build yet. See [rust/README.md](rust/README.md) (Chinese).
+
 ## Privacy
 
 `photos.db`, `photos.prev.db`, `event_names.json` and `tags.db` are created on your computer and contain photo paths, locations, event names or tags. They are listed in `.gitignore`. Remove them before you share the folder. `標籤設定.txt` is tracked by git, so do not commit it after adding birthdays or folder names.

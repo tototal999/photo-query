@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>查照片</title>
+<style>
+/* 色票、字級、間距、圓角取自 Ant Design v6 的 defaultAlgorithm，深色取自 darkAlgorithm */
+:root{color-scheme:light dark;
+--primary:#1677ff;--primary-hover:#4096ff;--primary-active:#0958d9;--primary-bg:#e6f4ff;--primary-border:#91caff;--on-primary:#fff;--glow:rgb(5 145 255/.1);
+--text:rgb(0 0 0/.88);--text-2:rgb(0 0 0/.65);--text-off:rgb(0 0 0/.25);
+--layout:#f5f5f5;--container:#fff;--elevated:#fff;--fill:#fafafa;--fill-off:rgb(0 0 0/.04);--border:#d9d9d9;--split:#f0f0f0;
+--success:#52c41a;--success-bg:#f6ffed;--success-line:#b7eb8f;--warning:#faad14;--warning-bg:#fffbe6;--warning-line:#ffe58f;
+--error:#ff4d4f;--error-bg:#fff2f0;--error-line:#ffccc7;--info:#1677ff;--info-bg:#e6f4ff;--info-line:#91caff;
+--mask:rgb(0 0 0/.45);--tip:rgb(0 0 0/.85);
+--shadow:0 6px 16px 0 rgb(0 0 0/.08),0 3px 6px -4px rgb(0 0 0/.12),0 9px 28px 8px rgb(0 0 0/.05);
+--fast:.1s cubic-bezier(.645,.045,.355,1);
+--font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,"Noto Sans",sans-serif;
+--code:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,Courier,monospace}
+@media(prefers-color-scheme:dark){:root{
+--primary:#1668dc;--primary-hover:#3c89e8;--primary-active:#1554ad;--primary-bg:#15325b;--primary-border:#15325b;--glow:rgb(23 117 249/.31);
+--text:rgb(255 255 255/.85);--text-2:rgb(255 255 255/.65);--text-off:rgb(255 255 255/.25);
+--layout:#000;--container:#141414;--elevated:#1f1f1f;--fill:#1d1d1d;--fill-off:rgb(255 255 255/.08);--border:#424242;--split:#303030;
+--success:#49aa19;--success-bg:#162312;--success-line:#274916;--warning:#d89614;--warning-bg:#2b2111;--warning-line:#594214;
+--error:#dc4446;--error-bg:#2c1618;--error-line:#5b2526;--info:#1668dc;--info-bg:#111a2c;--info-line:#15325b;
+--tip:#424242;
+--shadow:0 6px 16px 0 rgb(255 255 255/.016),0 3px 6px -4px rgb(255 255 255/.024),0 9px 28px 8px rgb(255 255 255/.01)}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--layout);color:var(--text);font:14px/22px var(--font)}
+main{max-width:1040px;margin:auto;padding:32px 24px}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 24px;margin-bottom:16px}
+h1{font-size:24px;line-height:32px;font-weight:600;margin:0}
+#status{display:flex;align-items:center;gap:8px;width:100%;color:var(--text-2)}
+#status::before{content:"";flex:none;width:6px;height:6px;border-radius:9999px;background:var(--text-off)}#status.ok::before{background:var(--success)}#status.warn::before{background:var(--warning)}#status.bad::before{background:var(--error)}
+.card{padding:24px;background:var(--container);border-radius:8px}.card:empty{display:none}
+#result,#placeresult{margin-top:16px}#placeresult{scroll-margin-top:16px}
+
+/* 按鈕：預設樣式，.main 是主要按鈕，.small 是小尺寸 */
+button{font:inherit;color:inherit;cursor:pointer}
+.plain,.main{height:32px;padding:0 15px;border:1px solid var(--border);border-radius:6px;background:var(--container);color:var(--text);white-space:nowrap;transition:color var(--fast),background-color var(--fast),border-color var(--fast)}
+.plain:hover{color:var(--primary-hover);border-color:var(--primary-hover)}.plain:active{color:var(--primary-active);border-color:var(--primary-active)}
+.main{border-color:transparent;background:var(--primary);color:var(--on-primary)}.main:hover{background:var(--primary-hover)}.main:active{background:var(--primary-active)}
+.plain:disabled,.main:disabled{border-color:var(--border);background:var(--fill-off);color:var(--text-off);cursor:not-allowed}
+.small{height:24px;padding:0 7px;border-radius:4px}
+:focus-visible{outline:3px solid var(--primary-border);outline-offset:1px}
+
+input{flex:1;min-width:0;width:100%;height:32px;padding:4px 11px;font:inherit;color:var(--text);background:var(--container);border:1px solid var(--border);border-radius:6px;transition:border-color var(--fast),box-shadow var(--fast)}
+input::placeholder{color:var(--text-off);opacity:1}input:hover{border-color:var(--primary-hover)}
+input:focus{outline:0;border-color:var(--primary);box-shadow:0 0 0 2px var(--glow)}
+input:disabled{border-color:var(--border);background:var(--fill-off);color:var(--text-off);cursor:not-allowed}
+form,.row{display:flex;gap:8px}
+#examples{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+
+#tabs{display:flex;gap:32px;margin-bottom:16px;border-bottom:1px solid var(--split)}
+@media(prefers-color-scheme:light){#tabs{border-color:var(--border)}}
+#tabs button{margin-bottom:-1px;padding:12px 0;border:0;border-bottom:2px solid transparent;background:none;color:var(--text-2);transition:color var(--fast)}
+#tabs button:hover{color:var(--primary-hover)}#tabs button[aria-selected=true]{color:var(--primary);border-bottom-color:var(--primary)}
+
+.q{font-size:16px;line-height:24px;font-weight:600;margin:0 0 8px}
+.number{font-size:38px;font-weight:600;line-height:46px;margin:0}.number small{font-size:16px;font-weight:400;margin-left:8px}
+.msg{margin:0}.note{color:var(--text-2);margin:8px 0 0}
+.alert{display:flex;gap:8px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--tint);overflow-wrap:anywhere}
+.alert::before{content:"!";flex:none;width:16px;height:16px;margin-top:3px;border-radius:9999px;background:var(--tone);color:var(--on-primary);font-size:12px;line-height:16px;font-weight:600;text-align:center}
+.alert p{margin:0}.alert p+p{margin-top:4px;color:var(--text-2)}
+.alert.info{--tone:var(--info);--tint:var(--info-bg);--line:var(--info-line)}.alert.info::before{content:"i"}
+.alert.success{--tone:var(--success);--tint:var(--success-bg);--line:var(--success-line)}.alert.success::before{content:"✓"}
+.alert.warning{--tone:var(--warning);--tint:var(--warning-bg);--line:var(--warning-line)}
+.alert.error{--tone:var(--error);--tint:var(--error-bg);--line:var(--error-line)}.alert.error::before{content:"×"}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:16px;margin:16px 0 0;padding:0;list-style:none}
+.grid button{display:block;width:100%;padding:0;border:0;border-radius:8px;background:none;text-align:left;font-size:12px;line-height:20px;transition:color var(--fast)}.grid button:hover{color:var(--primary-hover)}
+.pic{display:grid;place-items:center;aspect-ratio:1;width:100%;object-fit:cover;background:var(--fill-off);border-radius:8px;margin-bottom:8px;color:var(--text-2);font-size:14px}
+.grid span{display:block}.grid .w{color:var(--text-2)}
+.tw{overflow-x:auto;margin-top:16px}table{border-collapse:collapse;min-width:100%}th,td{text-align:left;padding:16px;border-bottom:1px solid var(--split)}th{background:var(--fill);font-weight:600}td{transition:background-color var(--fast)}tr:hover td{background:var(--fill)}.n{text-align:right;font-variant-numeric:tabular-nums}
+details{margin-top:24px;border-top:1px solid var(--split);padding-top:16px}summary{cursor:pointer;color:var(--text-2)}
+pre{margin:8px 0 0;padding:12px 16px;background:var(--fill);border:1px solid var(--split);border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/20px var(--code)}
+
+dialog{max-width:min(96vw,1200px);padding:20px 24px;border:0;border-radius:8px;background:var(--elevated);color:var(--text);box-shadow:var(--shadow)}dialog::backdrop{background:var(--mask)}
+dialog .plain:enabled,dialog input:enabled{background:var(--elevated)}
+dialog img,dialog video{display:block;max-width:100%;max-height:80vh;margin:auto}.bar{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:16px}
+#folder{width:min(96vw,560px)}#folder h2{margin:0 0 8px;font-size:16px;line-height:24px;font-weight:600}#folder ul{margin:16px 0;padding:0;list-style:none}
+#folder li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;margin-bottom:8px;background:var(--fill-off);border-radius:6px;overflow-wrap:anywhere}
+#folder label{display:block;margin:16px 0 8px}#job{margin-top:16px}
+#folder progress{width:100%;height:8px;accent-color:var(--primary)}#folder .end{display:flex;justify-content:flex-end;gap:8px;margin-top:24px}
+
+#maparea{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(260px,1fr);gap:24px;align-items:start}
+#mapbox{position:relative;border:1px solid var(--split);border-radius:8px;overflow:hidden;background:var(--sea);--sea:#fafafa;--edge:#fff;--ink:#1f1f1f;--halo:#fff}
+@media(prefers-color-scheme:dark){#mapbox{--sea:#141414;--edge:#141414;--ink:#fff;--halo:#141414}}
+#map{display:block;width:100%;height:min(76vh,780px);cursor:grab;touch-action:pan-y;user-select:none}#map.zoomed{touch-action:none}#map.drag{cursor:grabbing}
+#map .c{stroke:var(--edge);stroke-width:1;vector-effect:non-scaling-stroke;fill:var(--l);cursor:pointer}#map .isle{stroke:var(--l);stroke-width:1.5}#map .c:hover{filter:brightness(1.07)}
+@media(prefers-color-scheme:dark){#map .c{fill:var(--d)}#map .isle{stroke:var(--d)}}
+#map .f{fill:none;stroke:var(--text-2);stroke-width:1;vector-effect:non-scaling-stroke;opacity:.5}
+#map text{fill:var(--ink);stroke:var(--halo);paint-order:stroke;stroke-linejoin:round;pointer-events:none}#map .cn{font-weight:600;opacity:.72}
+#map .p{cursor:pointer}#map .p circle{fill:var(--ink);stroke:var(--halo)}#map .p.on circle,#map .p:hover circle{fill:var(--primary)}
+#zoom{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:8px}#zoom button{padding:0 8px}
+#tip{position:absolute;pointer-events:none;padding:6px 8px;border-radius:4px;background:var(--tip);color:#fff;box-shadow:var(--shadow);max-width:240px}
+#tip b{display:block;font-weight:600}
+#list{max-height:min(76vh,780px);overflow:auto;padding:0 8px 4px 4px}#list h2{font-size:16px;line-height:24px;font-weight:600;margin:0}
+#list section{margin-top:16px}#list h3{margin:0 0 8px;font-size:14px}#list h3 button{display:flex;align-items:center;gap:8px;width:100%;padding:0;border:0;background:none;font-weight:600;text-align:left;transition:color var(--fast)}#list h3 button:hover{color:var(--primary-hover)}
+#list small{font-size:12px;font-weight:400;color:var(--text-2)}#list i{width:16px;height:16px;border-radius:4px;background:var(--l)}
+@media(prefers-color-scheme:dark){#list i{background:var(--d)}}
+#list .tags{display:flex;flex-wrap:wrap;gap:8px}#list .on{border-color:var(--primary);background:var(--primary-bg);color:var(--primary)}
+@media(prefers-color-scheme:dark){#list .on{color:var(--text)}}
+@media(max-width:760px){#maparea{grid-template-columns:minmax(0,1fr)}#list{max-height:none}#map{height:68vh}}
+#v-events .bar{margin:0 0 16px;justify-content:flex-start}#years{display:flex;flex-wrap:wrap;gap:8px}#years .on{border-color:var(--primary);color:var(--primary)}
+#v-events .grid b,#result .grid b{display:block;font-size:14px;line-height:22px;font-weight:600;overflow-wrap:anywhere}
+.rename{max-width:480px;margin:0 0 16px}
+.grid .t{color:var(--primary);overflow-wrap:anywhere}.grid .t:empty{display:none}
+.grid.picking .pic{outline:2px solid transparent;outline-offset:2px}.grid.picking [aria-pressed=true] .pic{outline-color:var(--primary)}.grid.picking button:disabled{opacity:.4;cursor:not-allowed}
+.tools{margin-top:16px}.tools .alert{margin-top:8px}#taglist .n{white-space:nowrap}.tools .row,.chips{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.tools .row+*{margin-top:8px}.tools input{flex:1 1 220px;max-width:360px}
+#vtags{margin-top:16px}#vtags form{flex:0 1 280px}#vtags .alert,#taglist .alert{margin-top:8px}
+#taglist td{padding:8px 16px}#taglist td.act{text-align:right;white-space:nowrap}#taglist td.act button+button{margin-left:8px}#taglist form{max-width:480px}#taglist h2{margin:24px 0 8px;font-size:16px;line-height:24px;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<header><h1>查照片（Rust 試用版）</h1><button class="plain" id="open">選擇照片資料夾</button><div id="status" role="status">連線中</div></header>
+<div id="tabs" role="tablist"><button role="tab" id="t-ask" aria-controls="v-ask" aria-selected="true">提問</button><button role="tab" id="t-events" aria-controls="v-events" aria-selected="false">事件</button><button role="tab" id="t-tags" aria-controls="v-tags" aria-selected="false">標籤</button><button role="tab" id="t-map" aria-controls="v-map" aria-selected="false">台灣地圖</button></div>
+<div id="v-ask" role="tabpanel" aria-labelledby="t-ask">
+<div class="card">
+<form id="form"><input id="q" aria-label="問題" placeholder="例如：在日月潭拍了幾張照片" maxlength="200" autocomplete="off" autofocus><button class="main" id="go">查詢</button></form>
+<div id="examples"></div>
+</div>
+<section class="card" id="result" aria-live="polite"></section>
+</div>
+<div id="v-events" role="tabpanel" aria-labelledby="t-events" hidden>
+<section class="card" id="events" aria-live="polite"></section>
+</div>
+<div id="v-tags" role="tabpanel" aria-labelledby="t-tags" hidden>
+<section class="card" id="taglist" aria-live="polite"></section>
+</div>
+<div id="v-map" role="tabpanel" aria-labelledby="t-map" hidden>
+<div class="card" id="maparea"><div id="mapbox"><svg id="map" role="img" aria-label="台灣縣市地圖，標出去過的景點，右邊清單有相同內容"></svg>
+<div id="zoom"><button class="plain" id="zin" aria-label="放大">＋</button><button class="plain" id="zout" aria-label="縮小">－</button><button class="plain" id="zall">全台</button></div><div id="tip" hidden></div></div>
+<div id="list"></div></div>
+<section class="card" id="placeresult" aria-live="polite"></section>
+</div>
+</main>
+<dialog id="view"><div id="media"></div><div id="vtags"></div><div class="bar"><span id="cap"></span><button class="plain" id="close">關閉</button></div></dialog>
+<dialog id="folder"><h2>選擇照片資料夾</h2><p class="note" style="margin:0">會讀取裡面所有照片的時間和地點，包含子資料夾。照片不會被修改，也不會離開這台電腦。</p>
+<ul id="folders"></ul><button class="plain" id="pick">選擇資料夾</button>
+<label for="path">或貼上路徑</label><div class="row"><input id="path" autocomplete="off"><button class="plain" id="add">加入</button></div>
+<label for="exclude">要略過的子資料夾名稱，用頓號隔開，可以留空</label><div class="row"><input id="exclude" autocomplete="off" placeholder="例如：截圖、存圖"></div>
+<div id="job" role="status"></div>
+<div class="end"><button class="plain" id="fclose">關閉</button><button class="plain" id="stop" hidden>取消匯入</button><button class="main" id="start">開始匯入</button></div></dialog>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const alertBox = (type, ...lines) => { const e = el("div", "alert " + type), d = el("div"); d.append(...lines.map(x => el("p", "", x))); e.append(d); return e; };
+const NAMES = {region: "縣市", city: "鄉鎮市區", country: "國家", place_name: "景點", n: "數量", y: "年", ym: "月份", d: "日期", m: "月", is_video: "類型", filename: "檔名", taken_at: "拍攝時間"};
+const EXAMPLES = ["在日月潭拍了幾張照片", "列出在墾丁拍的照片", "2019年有哪些影片", "各縣市分別有幾張照片", "最早的 5 張照片"];
+
+for (const text of EXAMPLES) {
+  const b = el("button", "plain", text);
+  b.type = "button";
+  b.onclick = () => { $("q").value = text; ask(text); };
+  $("examples").append(b);
+}
+
+let asked = false;
+async function status() {
+  try {
+    const s = await (await fetch("/api/status")).json();
+    const model = s.basic ? "基本版（沒有 2B 模型）" : s.model_state === "loading" ? "2B 模型載入中，常見問法可以先問" : s.model_state === "failed" ? "2B 模型啟動失敗" : s.model === null ? "模型未啟動" : "模型：" + s.model;
+    if (!s.ready) { $("status").textContent = "還沒有照片資料，請先選擇照片資料夾"; $("status").className = "warn"; if (!asked) { asked = true; openFolder(); } return; }
+    $("status").textContent = `${s.photos} 張照片、${s.videos} 支影片，${s.first} 到 ${s.last}｜${model}`;
+    $("status").className = s.model_state === "loading" ? "warn" : s.model === null && !s.basic ? "bad" : "ok";
+    if (s.model_state === "loading") setTimeout(status, 2000);
+  } catch { $("status").textContent = "網頁服務已停止"; $("status").className = "bad"; }
+}
+
+function show(item) {
+  let m;
+  if (item.video) { m = el("video"); m.controls = true; m.src = "/video/" + item.id; m.onerror = () => $("media").replaceChildren(alertBox("error", "瀏覽器無法播放這個影片格式，請用檔案總管開啟 " + item.name)); }
+  else { m = el("img"); m.src = "/thumb/" + item.id + "?size=large"; m.alt = item.name; }
+  $("media").replaceChildren(m);
+  viewTags(item);
+  $("cap").textContent = [item.taken, item.where, item.name].filter(Boolean).join("｜");
+  $("view").showModal();
+}
+$("close").onclick = () => $("view").close();
+$("view").onclose = () => $("media").replaceChildren();
+
+// 標籤
+const hash = names => names.map(x => "#" + x).join(" ");
+// 貼上或移除，成功後把畫面上這幾張的標籤一起更新。回傳 {changed, tags} 或 {error}
+async function setTags(action, items, text) {
+  let r;
+  try { r = await post("/api/tags/" + action, {ids: items.map(x => x.id), tags: text}); } catch { return {error: "連不到網頁服務，請重新啟動程式"}; }
+  if (!r.error) for (const x of items) { const rest = x.tags.filter(t => !r.tags.includes(t)); x.tags = action === "add" ? [...rest, ...r.tags].sort() : rest; x.redraw?.(); }
+  return r;
+}
+function viewTags(item) {
+  const box = $("vtags");
+  if (item.video) return box.replaceChildren();
+  const change = async (action, text) => { const r = await setTags(action, [item], text); viewTags(item); if (r.error) box.append(alertBox("error", r.error)); };
+  const chips = el("div", "chips"), f = el("form"), i = el("input");
+  for (const t of item.tags) { const b = button("#" + t + " ×", () => change("remove", t), "plain small"); b.setAttribute("aria-label", "移除標籤 " + t); chips.append(b); }
+  i.placeholder = "#慶生 #家人"; i.setAttribute("aria-label", "要加的標籤");
+  f.append(i, el("button", "plain", "加標籤")); f.onsubmit = e => { e.preventDefault(); if (i.value.trim()) change("add", i.value); };
+  chips.append(f); box.replaceChildren(chips);
+}
+// 照片列表上方的「選取照片」。all 是一開始就全選
+function picker(items, ul, all) {
+  const box = el("div", "tools"), photos = items.filter(x => !x.video), picked = new Set();
+  const close = () => { picking = null; picked.clear(); ul.classList.remove("picking"); for (const x of items) { x.button.disabled = false; x.button.removeAttribute("aria-pressed"); } box.replaceChildren(button("選取照片來貼標籤", () => open(false))); };
+  let picking = null;
+  const open = every => {
+    const count = el("span"), i = el("input"), say = el("div"), known = el("div", "chips");
+    const update = () => { count.textContent = `已選 ${picked.size.toLocaleString()} 張`; for (const x of photos) x.button.setAttribute("aria-pressed", picked.has(x)); for (const b of [put, drop]) b.disabled = !picked.size; };
+    const run = async action => {
+      if (!i.value.trim()) return i.focus();
+      put.disabled = drop.disabled = true;
+      const n = picked.size, r = await setTags(action, [...picked], i.value);
+      update();
+      const same = n - r.changed, done = action === "add" ? "貼上" : "移除";
+      say.replaceChildren(r.error ? alertBox("error", r.error) : alertBox("success", `${done} ${hash(r.tags)}：${r.changed.toLocaleString()} 張${same ? `，另外 ${same.toLocaleString()} 張${action === "add" ? "原本就有" : "原本就沒有"}` : ""}`));
+    };
+    const put = button("貼上標籤", () => run("add"), "main"), drop = button("移除標籤", () => run("remove"));
+    i.placeholder = "#慶生 #家人"; i.setAttribute("aria-label", "標籤");
+    i.onkeydown = e => { if (e.key === "Enter" && !e.isComposing && !put.disabled) run("add"); };
+    const top = el("div", "row"), low = el("div", "row");
+    top.append(count, button("全選", () => { photos.forEach(x => picked.add(x)); update(); }), button("全不選", () => { picked.clear(); update(); }), button("結束選取", close));
+    low.append(i, put, drop);
+    box.replaceChildren(top, low, known, say);
+    ul.classList.add("picking");
+    for (const x of items) x.button.disabled = x.video;
+    if (every) photos.forEach(x => picked.add(x));
+    picking = x => { picked.has(x) ? picked.delete(x) : picked.add(x); update(); };
+    update(); i.focus();
+    fetch("/api/tags").then(r => r.json()).then(r => known.append(...r.tags.slice(0, 20).map(t => button("#" + t.name, () => { i.value = (i.value.trim() + " #" + t.name).trim(); i.focus(); }, "plain small")))).catch(() => {});
+  };
+  close();
+  return {box, open, click: x => picking ? picking(x) : show(x)};
+}
+async function loadTags() {
+  const box = $("taglist");
+  let r;
+  try { r = await (await fetch("/api/tags")).json(); } catch { return box.replaceChildren(alertBox("error", "連不到網頁服務，請重新啟動程式")); }
+  const act = async (action, body, say) => {
+    let a;
+    try { a = await post("/api/tags/" + action, body); } catch { a = {error: "連不到網頁服務，請重新啟動程式"}; }
+    if (a.error) return say.replaceChildren(alertBox("error", a.error));
+    if (a.merge) return say.replaceChildren(alertBox("warning", `已經有 #${a.merge}，要合併嗎？`, "合併後不能再分開。"), button("合併", () => act(action, {...body, merge: true}, say), "main"), " ", button("取消", loadTags));
+    loadTags();
+  };
+  const out = [];
+  if (r.tags.length) {
+    const t = el("table"), w = el("div", "tw");
+    w.style.marginTop = 0;
+    for (const x of r.tags) {
+      const tr = el("tr"), name = el("td"), acts = el("td", "act"), say = el("div");
+      const normal = () => { name.replaceChildren(button("#" + x.name, () => { tab("ask"); $("q").value = "#" + x.name; search("#" + x.name); }, "plain small")); acts.replaceChildren(button("改名", edit, "plain small"), button("刪除", remove, "plain small")); };
+      const edit = () => {
+        const f = el("form"), i = el("input");
+        i.value = x.name; i.setAttribute("aria-label", "新的標籤名稱");
+        f.append(i, el("button", "main", "儲存"), button("取消", loadTags));
+        f.onsubmit = e => { e.preventDefault(); act("rename", {name: x.name, new: i.value}, say); };
+        name.replaceChildren(f, say); acts.replaceChildren(); i.select();
+      };
+      const remove = () => { name.replaceChildren(alertBox("warning", `刪除 #${x.name}？有 ${x.count.toLocaleString()} 張照片會少掉這個標籤`, "照片不會刪除。之後匯入也不會再自動貼這個標籤。"), say); acts.replaceChildren(button("刪除標籤", () => act("delete", {name: x.name}, say), "main"), button("取消", loadTags)); };
+      normal(); tr.append(name, el("td", "n", x.count.toLocaleString() + " 張"), acts); t.append(tr);
+    }
+    w.append(t); out.push(w);
+  } else out.push(alertBox("info", "還沒有標籤", "到「事件」點開一個事件，按「整個事件貼標籤」，或在照片列表按「選取照片來貼標籤」。"));
+  if (r.renames.length) {
+    out.push(el("h2", "", "匯入時自動貼的標籤，你改過的"));
+    for (const x of r.renames) {
+      const row = el("div", "chips"), say = el("div");
+      row.append(x.new ? `#${x.old} 改貼成 #${x.new}` : `#${x.old} 不再自動貼`, button("恢復原本的", () => act("restore", {name: x.old}, say), "plain small"));
+      out.push(row, say);
+    }
+  }
+  box.replaceChildren(...out);
+}
+
+function render(question, r, box = $("result")) {
+  const out = [el("p", "q", question)];
+  let tools;
+  const only = [r.tags?.length && `有 ${hash(r.tags)}`, r.without?.length && `沒有 ${hash(r.without)}`].filter(Boolean).join("、");
+  if (only && (r.rest || r.without.length)) out.push(el("p", "note", `只看${only} 的照片${r.rest ? `，再回答「${r.rest}」` : ""}`));
+  if (r.hours) out.push(el("p", "note", `只看${r.hours}拍的，再執行下面的 SQL`));
+  if (r.kind === "number") {
+    const p = el("p", "number", typeof r.value === "number" ? r.value.toLocaleString() : r.value ?? "沒有資料");
+    if (r.unit) p.append(el("small", "", r.unit));
+    out.push(p);
+    if (r.more && r.items) out.push(el("p", "note", `下面只列出最早的 ${r.items.length} 筆`));
+  } else if (r.kind === "gallery") {
+    out.push(el("p", "msg", r.items.length ? `共 ${r.items.length}${r.more ? " 筆以上，只顯示前面的" : " 筆"}` : "沒有符合的照片或影片"));
+  }
+  if (r.kind === "gallery" || (r.kind === "number" && r.items?.length)) {
+    const ul = el("ul", "grid");
+    for (const item of r.items) {
+      const li = el("li"), b = el("button"), t = el("span", "t");
+      item.button = b; item.redraw = () => t.textContent = hash(item.tags); item.redraw();
+      let pic;
+      if (item.video) pic = el("div", "pic", "▶ 影片");
+      else { pic = el("img", "pic"); pic.loading = "lazy"; pic.alt = ""; pic.src = "/thumb/" + item.id; pic.onerror = () => pic.replaceWith(el("div", "pic", "無法預覽")); }
+      b.append(pic, el("span", "", item.taken), el("span", "w", item.where || "沒有地點"), t);
+      b.onclick = () => tools.click(item);
+      li.append(b); ul.append(li);
+    }
+    tools = picker(r.items, ul);
+    if (r.items.some(x => !x.video)) out.push(tools.box);
+    out.push(ul);
+  } else if (r.kind === "number") {
+    // 數字已經放上去了
+  } else if (r.kind === "table") {
+    if (!r.rows.length) out.push(el("p", "msg", "沒有符合的資料"));
+    else {
+      const t = el("table"), h = el("tr"), w = el("div", "tw");
+      r.columns.forEach((c, i) => h.append(el("th", typeof r.rows[0][i] === "number" && c !== "is_video" ? "n" : "", NAMES[c] || c)));
+      t.append(h);
+      for (const row of r.rows) {
+        const tr = el("tr");
+        row.forEach((v, i) => tr.append(el("td", typeof v === "number" && r.columns[i] !== "is_video" ? "n" : "", r.columns[i] === "is_video" ? (v ? "影片" : "照片") : v ?? "（空白）")));
+        t.append(tr);
+      }
+      w.append(t); out.push(w);
+      if (r.more) out.push(el("p", "note", "結果太多，只顯示前 500 筆"));
+    }
+  } else if (r.kind === "unsupported") {
+    out.push(alertBox("info", "這個問題查不到", r.reason || "資料庫只有拍攝時間、地點、照片或影片，沒有畫面內容、人物和相機參數。貼過標籤的照片可以用 # 查，例如「#家人」。"));
+  } else if (r.kind === "notag") {
+    out.push(alertBox("info", r.missing.length ? `沒有 ${hash(r.missing)} 這個標籤` : "請在 # 後面輸入標籤名稱", r.known.length ? "現有的標籤：" + hash(r.known) : "還沒有任何標籤。到「事件」點開一個事件，就能貼標籤。"));
+  } else if (r.kind === "check") {
+    out.push(alertBox("warning", "這次的答案不可靠", `${r.error}請到「台灣地圖」點「${r.place}」看照片，或換個說法再問一次。`));
+  } else if (r.kind === "empty") {
+    out.push(alertBox("info", "還沒有照片資料", "請先按右上角的「選擇照片資料夾」。"));
+  } else if (r.kind === "unsure") {
+    out.push(alertBox("info", "無法判斷", "基本版只會回答常見的問法，例如「去年在台南拍了幾張照片」。換個說法再試，或照 使用說明.txt 加上 2B 模型。"));
+  } else if (r.kind === "offline") {
+    out.push(alertBox("error", "模型服務沒有啟動", "模型可能還在載入，等狀態列出現模型名稱後再查一次。一直沒出現的話，請關掉程式重新啟動。"));
+  } else {
+    out.push(alertBox("error", "查詢失敗", r.error || "未知的錯誤"));
+  }
+  if (r.sql) {
+    const d = el("details"); d.open = true;
+    d.append(el("summary", "", `實際執行的 SQL，${r.by === "分類器" ? "由分類器回答" : `模型花了 ${r.seconds} 秒`}`), el("pre", "", r.sql));
+    out.push(d);
+  }
+  box.replaceChildren(...out);
+  return tools;
+}
+
+async function ask(question) {
+  question = question.trim();
+  if (!question || $("go").disabled) return;
+  $("go").disabled = true; $("go").textContent = "查詢中";
+  $("result").replaceChildren(el("p", "q", question), el("p", "msg", "查詢中"));
+  try {
+    const res = await fetch("/api/ask", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({question})});
+    render(question, await res.json());
+  } catch { render(question, {kind: "error", error: "連不到網頁服務，請重新啟動程式"}); }
+  $("go").disabled = false; $("go").textContent = "查詢";
+  status();
+}
+// 「2025回顧」列出那一年的事件；其他先比對事件名稱，比不到才問模型
+async function review(text, y) {
+  let r;
+  try { r = await (await fetch("/api/events?year=" + y)).json(); } catch { return render(text, {kind: "error", error: "連不到網頁服務，請重新啟動程式"}); }
+  if (r.year !== y) return $("result").replaceChildren(el("p", "q", text), el("p", "msg", `沒有 ${y} 年的照片`));
+  $("result").replaceChildren(el("p", "q", text), el("p", "msg", `${y} 年有 ${r.events.length} 個事件，另外 ${r.scattered} 張零星照片沒有列為事件`), covers(r.events));
+}
+async function search(text) {
+  text = text.trim();
+  if (!text) return;
+  const y = text.replace(/\s/g, "").match(/^(\d{4})年?的?回顧$/);
+  if (y) return review(text, +y[1]);
+  if (/[#＃]/.test(text)) return ask(text);
+  let events = [];
+  try { events = (await (await fetch("/api/events?q=" + encodeURIComponent(text))).json()).events; } catch {}
+  if (!events.length) return ask(text);
+  $("result").replaceChildren(el("p", "q", text), el("p", "msg", `找到 ${events.length} 個名稱符合的事件`), covers(events), button("不是要找事件，改問模型", () => ask(text)));
+  $("result").lastChild.style.marginTop = "16px";
+}
+$("form").onsubmit = e => { e.preventDefault(); search($("q").value); };
+
+// 分頁
+function tab(name) {
+  for (const t of ["ask", "events", "tags", "map"]) { $("v-" + t).hidden = t !== name; $("t-" + t).setAttribute("aria-selected", t === name); }
+  if (name === "map") loadMap();
+}
+$("t-ask").onclick = () => tab("ask");
+$("t-map").onclick = () => tab("map");
+$("t-tags").onclick = () => { tab("tags"); loadTags(); };
+$("t-events").onclick = () => { tab("events"); loadEvents(); };
+
+// 事件相簿
+let year;
+const button = (text, onclick, cls = "plain") => { const b = el("button", cls, text); b.type = "button"; b.onclick = onclick; return b; };
+const span = e => e.start === e.end ? e.start : e.start + " 到 " + e.end;
+function covers(events) {
+  const ul = el("ul", "grid");
+  for (const e of events) {
+    const li = el("li"), b = el("button"), pic = el("img", "pic");
+    pic.loading = "lazy"; pic.alt = ""; pic.src = "/thumb/" + e.cover; pic.onerror = () => pic.replaceWith(el("div", "pic", "無法預覽"));
+    b.append(pic, el("b", "", e.name), el("span", "", span(e)), el("span", "w", e.count + " 張"));
+    b.onclick = () => { tab("events"); openEvent(e.id); };
+    li.append(b); ul.append(li);
+  }
+  return ul;
+}
+async function loadEvents() {
+  let r;
+  try { r = await (await fetch("/api/events" + (year ? "?year=" + year : ""))).json(); } catch { return $("events").replaceChildren(alertBox("error", "連不到網頁服務，請重新啟動程式")); }
+  if (!r.years.length) return $("events").replaceChildren(alertBox("info", "還沒有照片資料", "請先按右上角的「選擇照片資料夾」。"));
+  year = r.year;
+  const years = el("div"); years.id = "years";
+  for (const y of r.years) years.append(button(y + " 年", () => { year = y; loadEvents(); }, "plain" + (y === year ? " on" : "")));
+  $("events").replaceChildren(years, el("p", "note", `${r.events.length} 個事件。另外 ${r.scattered} 張零星照片沒有列為事件，可以用「提問」查。`), covers(r.events));
+  if (r.untimed) { const b = button(`沒有拍攝時間的照片（${r.untimed.toLocaleString()} 張）`, openUntimed); b.style.marginTop = "16px"; $("events").append(b); }
+}
+async function openUntimed() {
+  let r;
+  try { r = await (await fetch("/api/untimed")).json(); } catch { return $("events").replaceChildren(alertBox("error", "連不到網頁服務，請重新啟動程式")); }
+  render("沒有拍攝時間的照片", r, $("events"));
+  const bar = el("div", "bar"); bar.append(button("返回事件", loadEvents));
+  $("events").prepend(bar); scrollTo(0, 0);
+}
+async function openEvent(id) {
+  let e;
+  try { const res = await fetch("/api/events/" + id); if (!res.ok) return loadEvents(); e = await res.json(); } catch { return $("events").replaceChildren(alertBox("error", "連不到網頁服務，請重新啟動程式")); }
+  const show = () => {
+    const tools = render(e.name, {kind: "gallery", items: e.items}, $("events"));
+    const bar = el("div", "bar"); bar.append(button("返回事件", loadEvents), button("改名", edit), button("整個事件貼標籤", () => tools.open(true)));
+    $("events").prepend(bar);
+  };
+  const edit = () => {
+    const f = el("form", "rename"), i = el("input");
+    i.value = e.name; i.maxLength = 50; i.setAttribute("aria-label", "事件名稱");
+    f.append(i, el("button", "main", "儲存"), button("取消", show));
+    f.onsubmit = async ev => {
+      ev.preventDefault();
+      const name = i.value.trim();
+      if (!name) return i.focus();
+      try { const r = await post("/api/events/" + id, {name}); if (!r.name) throw 0; e.name = r.name; show(); } catch { f.after(alertBox("error", "名稱沒有存成功，請再試一次")); }
+    };
+    $("events").querySelector(".q").replaceWith(f); i.select();
+  };
+  show(); scrollTo(0, 0);
+}
+
+// 台灣地圖
+const svg = (tag, attrs, text) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+const Z = {k: 1, x: 0, y: 0};
+let geo, data, land, over, chosen = "", stale = true;
+
+async function loadMap() {
+  if (!stale) return draw();
+  try {
+    geo ??= await (await fetch("/taiwan.json")).json();
+    const res = await fetch("/api/map");
+    if (!res.ok) { $("list").replaceChildren(alertBox(res.status === 500 ? "warning" : "info", res.status === 500 ? "照片資料是舊版的，需要重新匯入" : "還沒有照片資料", "請按右上角的「選擇照片資料夾」，再按「開始匯入」。")); data = {counties: {}, abroad: 0, unknown: 0, places: []}; }
+    else { data = await res.json(); stale = false; }
+  } catch { return $("list").replaceChildren(alertBox("error", "地圖讀取失敗，請重新啟動網頁服務")); }
+  for (const p of data.places) [p.x, p.y] = project(p.lon, p.lat);
+  build(); if (!stale) list(); draw();
+}
+function project(lon, lat) {
+  const inside = f => lon >= f.box[0] && lat >= f.box[1] && lon <= f.box[2] && lat <= f.box[3];
+  const f = geo.frames.slice(1).find(inside) || geo.frames[0];
+  return [f.x + (lon - f.box[0]) * f.kx, f.y + (f.box[3] - lat) * f.ky];
+}
+const placesIn = name => data.places.filter(p => p.region === name);
+const aboutCounty = name => [`${(data.counties[name] || 0).toLocaleString()} 張照片和影片`, `${placesIn(name).length} 個去過的景點`];
+const aboutPlace = p => [`${p.n.toLocaleString()} 張照片和影片`, p.days ? (p.days === 1 ? p.first : `${p.days} 天，${p.first} 到 ${p.last}`) : "沒有拍攝時間"];
+
+function build() {
+  const m = $("map");
+  m.setAttribute("viewBox", `0 0 ${geo.width} ${geo.height}`);
+  land = svg("g"); over = svg("g");
+  for (const c of geo.counties) {
+    const p = svg("path", {d: c.d, class: /連江|澎湖|金門/.test(c.name) ? "c isle" : "c", style: `--l:${c.light};--d:${c.dark}`});
+    p.onclick = () => { if (!moved) zoomTo(p); };
+    hover(p, c.name, () => aboutCounty(c.name));
+    c.path = p; land.append(p);
+  }
+  for (const f of geo.frames.slice(1)) land.append(svg("rect", {class: "f", x: f.x, y: f.y, width: (f.box[2] - f.box[0]) * f.kx, height: (f.box[3] - f.box[1]) * f.ky}));
+  m.replaceChildren(land, over);
+}
+function hover(node, title, lines) {
+  const put = e => {
+    if (drag) return;
+    const b = $("mapbox").getBoundingClientRect(), t = $("tip");
+    t.replaceChildren(el("b", "", title), ...lines().map(x => el("div", "", x))); t.hidden = false;
+    t.style.left = Math.max(4, Math.min(e.clientX - b.left + 14, b.width - t.offsetWidth - 6)) + "px";
+    t.style.top = Math.max(4, Math.min(e.clientY - b.top + 14, b.height - t.offsetHeight - 6)) + "px";
+  };
+  node.onpointermove = put; node.onpointerleave = () => $("tip").hidden = true;
+}
+// 一個 SVG 單位等於幾個螢幕像素，圖示和文字才能維持固定大小
+const unit = () => { const b = $("map").getBoundingClientRect(); return Math.min(b.width / geo.width, b.height / geo.height) || 1; };
+
+function draw() {
+  if (!land || $("v-map").hidden) return;
+  const u = unit(), b = $("map").getBoundingClientRect(), px = 1 / u;
+  const halfW = b.width / u / 2, halfH = b.height / u / 2, cx = geo.width / 2, cy = geo.height / 2;
+  if (Z.k === 1) Z.x = Z.y = 0;
+  land.setAttribute("transform", `translate(${Z.x} ${Z.y}) scale(${Z.k})`);
+  $("map").classList.toggle("zoomed", Z.k > 1);
+  over.replaceChildren();
+  const at = p => [p.x * Z.k + Z.x, p.y * Z.k + Z.y];
+  const seen = ([x, y]) => Math.abs(x - cx) < halfW && Math.abs(y - cy) < halfH;
+  const boxes = [], free = r => Math.abs((r[0] + r[2]) / 2 - cx) + (r[2] - r[0]) / 2 < halfW && !boxes.some(q => r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]);
+  const wide = (s, f) => [...s].reduce((n, ch) => n + (ch.charCodeAt(0) < 256 ? .58 : 1), 0) * f;
+  const r = 4.5 * px, shown = data.places.filter(p => seen(at(p)));
+  for (const f of geo.frames.slice(1)) over.append(svg("text", {x: f.x * Z.k + Z.x + 6 * px, y: f.y * Z.k + Z.y - 5 * px, "font-size": 12 * px, "stroke-width": 3 * px}, f.name));
+  for (const p of shown) { const [x, y] = at(p); boxes.push([x - r, y - r, x + r, y + r]); }
+  const f1 = 13 * px;
+  for (const c of geo.counties) {
+    const [x, y] = at(c), w = wide(c.name, f1);
+    if (!seen([x, y])) continue;
+    const spot = [[0, 0], [0, -14], [0, 14], [-18, 0], [18, 0]].map(([a, b]) => [x + a * px, y + b * px])
+      .find(([a, b]) => free([a - w / 2, b - f1 * .6, a + w / 2, b + f1 * .6]));
+    if (!spot) continue;
+    boxes.push([spot[0] - w / 2, spot[1] - f1 * .6, spot[0] + w / 2, spot[1] + f1 * .6]);
+    over.append(svg("text", {class: "cn", x: spot[0], y: spot[1] + f1 * .36, "text-anchor": "middle", "font-size": f1, "stroke-width": 3 * px}, c.name));
+  }
+  // 照片多的景點先佔位子，放不下名字的只留圓點，放大後就會出現
+  const pins = svg("g"), names = svg("g"), f2 = 12.5 * px;
+  const first = p => p.name === chosen ? 1 : 0;
+  for (const p of [...shown].sort((a, b) => first(b) - first(a) || b.n - a.n)) {
+    const [x, y] = at(p), w = wide(p.name, f2), g = r + 3 * px, h = f2 * .62;
+    const spots = [[x + g, y - h, x + g + w, y + h], [x - g - w, y - h, x - g, y + h], [x - w / 2, y - g - 2 * h, x + w / 2, y - g], [x - w / 2, y + g, x + w / 2, y + g + 2 * h]];
+    const s = spots.find(free);
+    if (s) { boxes.push(s); names.append(svg("text", {x: s[0], y: (s[1] + s[3]) / 2 + f2 * .36, "font-size": f2, "stroke-width": 3 * px}, p.name)); }
+  }
+  for (const p of [...shown].sort((a, b) => first(a) - first(b))) {
+    const [x, y] = at(p), pin = svg("g", {class: "p" + (p.name === chosen ? " on" : "")});
+    pin.append(svg("circle", {cx: x, cy: y, r: 11 * px, style: "fill:transparent;stroke:none"}), svg("circle", {cx: x, cy: y, r: p.name === chosen ? r * 1.4 : r, "stroke-width": 1.8 * px}));
+    pin.onclick = () => { if (!moved) openPlace(p); };
+    hover(pin, p.name, () => aboutPlace(p));
+    pins.append(pin);
+  }
+  over.append(pins, names);
+}
+function clamp() {
+  Z.k = Math.min(80, Math.max(1, Z.k));
+  Z.x = Math.min(geo.width * .5, Math.max(geo.width * .5 - geo.width * Z.k, Z.x));
+  Z.y = Math.min(geo.height * .5, Math.max(geo.height * .5 - geo.height * Z.k, Z.y));
+}
+function zoomBy(f, x = geo.width / 2, y = geo.height / 2) {
+  const k = Math.min(80, Math.max(1, Z.k * f)); f = k / Z.k;
+  Z.x = x - (x - Z.x) * f; Z.y = y - (y - Z.y) * f; Z.k = k; clamp(); draw();
+}
+function zoomTo(path) {
+  const b = path.getBBox(), k = Math.min(80, .9 * Math.min(geo.width / b.width, geo.height / b.height));
+  Z.k = Math.max(1, k); Z.x = geo.width / 2 - (b.x + b.width / 2) * Z.k; Z.y = geo.height / 2 - (b.y + b.height / 2) * Z.k; $("tip").hidden = true; draw();
+}
+const point = e => { const b = $("map").getBoundingClientRect(), u = unit(); return [(e.clientX - b.left - b.width / 2) / u + geo.width / 2, (e.clientY - b.top - b.height / 2) / u + geo.height / 2]; };
+let drag = null, moved = false;
+$("map").addEventListener("wheel", e => { if (!geo || (Z.k === 1 && e.deltaY > 0)) return; e.preventDefault(); zoomBy(Math.exp(-e.deltaY * .0016), ...point(e)); }, {passive: false});
+$("map").addEventListener("pointerdown", e => { moved = false; if (geo && Z.k > 1 && e.button === 0) drag = {from: point(e), x: Z.x, y: Z.y}; });
+addEventListener("pointermove", e => {
+  if (!drag) return;
+  const [x, y] = point(e), dx = x - drag.from[0], dy = y - drag.from[1];
+  if (!moved && Math.hypot(dx, dy) * unit() < 5) return;
+  moved = true; $("tip").hidden = true; $("map").classList.add("drag"); Z.x = drag.x + dx; Z.y = drag.y + dy; clamp(); draw();
+});
+for (const n of ["pointerup", "pointercancel"]) addEventListener(n, () => { drag = null; $("map").classList.remove("drag"); });
+$("zin").onclick = () => geo && zoomBy(1.6);
+$("zout").onclick = () => geo && zoomBy(1 / 1.6);
+$("zall").onclick = () => { if (geo) { Z.k = 1; draw(); } };
+new ResizeObserver(() => geo && draw()).observe($("mapbox"));
+
+function list() {
+  const been = geo.counties.filter(c => data.counties[c.name]).sort((a, b) => placesIn(b.name).length - placesIn(a.name).length || data.counties[b.name] - data.counties[a.name]);
+  const out = [el("h2", "", `去過 ${been.length} 個縣市、${data.places.length} 個景點`), el("p", "note", "點縣市可以放大，點景點可以看照片。")];
+  for (const c of been) {
+    const s = el("section"), h = el("h3"), b = el("button"), sw = el("i"), d = el("div", "tags");
+    sw.style.cssText = `--l:${c.light};--d:${c.dark}`;
+    b.append(sw, c.name, el("small", "", `${data.counties[c.name].toLocaleString()} 張`)); b.onclick = () => zoomTo(c.path); h.append(b);
+    const here = placesIn(c.name), few = 20;
+    for (const p of here) { const q = el("button", "plain small" + (p.name === chosen ? " on" : ""), p.name + " "); q.append(el("small", "", p.n)); q.onclick = () => openPlace(p); d.append(q); p.button = q; }
+    if (here.length > few + 4) {
+      const rest = [...d.children].slice(few), m = el("button", "plain small", `再顯示 ${rest.length} 個`);
+      rest.forEach(x => x.hidden = true); m.onclick = () => { rest.forEach(x => x.hidden = false); m.remove(); }; d.append(m);
+    }
+    if (!d.childElementCount) d.append(el("small", "", "沒有登記過的景點"));
+    s.append(h, d); out.push(s);
+  }
+  const none = geo.counties.filter(c => !data.counties[c.name]).map(c => c.name);
+  if (none.length) out.push(el("p", "note", "還沒有照片的縣市：" + none.join("、")));
+  out.push(el("p", "note", `另外有 ${data.unknown.toLocaleString()} 張沒有定位${data.abroad ? `、${data.abroad.toLocaleString()} 張不在台灣` : ""}，沒有算在地圖上。`),
+    el("p", "note", "景點資料來自交通部觀光署，縣市界線來自內政部國土測繪中心，都依政府資料開放授權條款使用。"));
+  $("list").replaceChildren(...out);
+}
+async function openPlace(p) {
+  chosen = p.name; $("tip").hidden = true;
+  for (const q of data.places) q.button?.classList.toggle("on", q === p);
+  draw();
+  const box = $("placeresult");
+  box.replaceChildren(el("p", "q", p.name), el("p", "msg", "讀取照片中"));
+  let r;
+  try { r = await (await fetch("/api/place?name=" + encodeURIComponent(p.name))).json(); } catch { r = {kind: "error", error: "連不到網頁服務，請重新啟動程式"}; }
+  if (chosen !== p.name) return;
+  render(p.name, r, box); box.scrollIntoView({behavior: "smooth"});
+}
+
+// 選擇照片資料夾
+let folders = [], timer = 0;
+const post = async (url, body = {}) => (await fetch(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)})).json();
+function showFolders() {
+  $("folders").replaceChildren(...folders.map(f => { const li = el("li"), b = el("button", "plain", "移除"); b.setAttribute("aria-label", "移除 " + f); b.onclick = () => { folders = folders.filter(x => x !== f); showFolders(); }; li.append(el("span", "", f), b); return li; }));
+  if (!folders.length) $("folders").append(el("li", "", "還沒有選資料夾"));
+}
+const addFolder = f => { f = f.trim().replace(/^"(.*)"$/, "$1"); if (f && !folders.includes(f)) folders.push(f); showFolders(); };
+const say = (text, type) => $("job").replaceChildren(alertBox(type, text));
+async function openFolder() {
+  if ($("folder").open) return;
+  $("job").replaceChildren(); $("folder").showModal();
+  try { const s = await (await fetch("/api/import")).json(); folders = s.folders; $("exclude").value = s.exclude.join("、"); showFolders(); if (s.state === "running") watch(s); else buttons(false); }
+  catch { say("連不到網頁服務，請重新啟動", "error"); }
+}
+function buttons(busy) { for (const id of ["start", "pick", "add", "path", "exclude"]) $(id).disabled = busy; $("stop").hidden = !busy; $("start").textContent = busy ? "匯入中" : "開始匯入"; }
+function watch(s) {
+  clearTimeout(timer);
+  if (s.error) { buttons(false); return say(s.error, "error"); }
+  buttons(s.state === "running");
+  if (s.state === "running") {
+    const bar = el("progress"); if (s.total) { bar.max = s.total; bar.value = s.done; }
+    $("job").replaceChildren(bar, el("p", "note", s.total ? `已讀取 ${s.done.toLocaleString()} / ${s.total.toLocaleString()} 個檔案` : "正在找照片"));
+    timer = setTimeout(async () => { try { watch(await (await fetch("/api/import")).json()); } catch { watch({error: "連不到網頁服務，請重新啟動"}); } }, 700);
+  } else {
+    say(s.state === "done" ? "匯入完成。" + s.message : s.message, {done: "success", error: "error"}[s.state] || "info");
+    if (s.state === "done") { stale = true; chosen = ""; $("placeresult").replaceChildren(); $("result").replaceChildren(); status(); if (!$("v-map").hidden) loadMap(); if (!$("v-tags").hidden) loadTags(); if (!$("v-events").hidden) loadEvents(); }
+  }
+}
+$("open").onclick = openFolder;
+$("fclose").onclick = () => $("folder").close();
+$("folder").onclose = () => clearTimeout(timer);
+$("pick").onclick = async () => {
+  $("pick").disabled = true; say("選資料夾的視窗已打開，如果沒看到，可能被瀏覽器蓋住", "info");
+  try { const r = await post("/api/pick"); if (r.error) say(r.error, "error"); else { $("job").replaceChildren(); addFolder(r.folder); } } catch { say("連不到網頁服務，請重新啟動", "error"); }
+  $("pick").disabled = false;
+};
+$("add").onclick = () => { addFolder($("path").value); $("path").value = ""; };
+$("path").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); $("add").click(); } };
+$("start").onclick = async () => {
+  if ($("path").value.trim()) $("add").click();
+  buttons(true);
+  try { watch(await post("/api/import", {folders, exclude: $("exclude").value.split(/[、,，]/).map(x => x.trim()).filter(Boolean)})); } catch { watch({error: "連不到網頁服務，請重新啟動"}); }
+};
+$("stop").onclick = async () => watch(await post("/api/import/cancel"));
+
+status(); setInterval(status, 10000);
+</script>
+</body>
+</html>

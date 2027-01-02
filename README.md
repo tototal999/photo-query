@@ -79,6 +79,10 @@ python -m venv .venv
 
 瀏覽器會打開 `http://127.0.0.1:8765`。按右上角「選擇照片資料夾」就能匯入。
 
+### Rust 試用版
+
+`rust/` 是同一個程式的 Rust 版，編譯後只有一個執行檔，執行時不用裝 Python，答案和 Python 版相同。目前要自己編譯，主要在 Windows 上試用，還沒有 Mac 版。做法和還沒測的項目見 [rust/README.md](rust/README.md)。
+
 ## 運作方式
 
 1. `photos_to_sqlite.py` 讀照片的時間和座標，比對行政區與景點，寫入 `photos.db`。
@@ -99,6 +103,7 @@ python -m venv .venv
 | `train.py`、`merge.py`、`serve.py`、`learn.py` | 訓練、合併、在 WSL 試用模型、查看訓練資料 |
 | `eval.py`、`check_test.py`、`test.jsonl` 到 `test5.jsonl` | 評分程式、考卷檢查和五份考卷 |
 | `attractions.csv`、`town_boundary/`、`web/taiwan.json` | 地名與地圖資料 |
+| `rust/` | Rust 試用版 |
 | `docs/` | README 的畫面截圖 |
 | `landmarks.csv` | 自訂景點與半徑，附 10 個知名景點 |
 

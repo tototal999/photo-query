@@ -11,6 +11,9 @@ models/
 llama.cpp/
 results/
 
+# Rust 編譯結果
+rust/target*/
+
 # 可以重新產生的訓練檔案
 train.jsonl
 valid.jsonl
